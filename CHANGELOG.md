@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1 — 2026-12-02
+
+Outlook sync works.
+
+### Fixed
+- **Syncing with Outlook** failed every time with an error about an "unexpected token". Your lists now
+  arrive in Outlook as contact groups in the "Mosaiq Studio" contacts folder, as intended; nothing else
+  needs to be done after updating.
+
 ## 1.0.0 — 2026-12-02
 
 The first release: mail distribution lists for Outlook, Thunderbird and every other mail app.

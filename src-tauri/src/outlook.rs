@@ -117,7 +117,7 @@ fn run(mode: &str, lists: &[Resolved]) -> Result<Report, String> {
     let script = dir.join("outlook.ps1");
     let input = dir.join("job.json");
     let output = dir.join("result.json");
-    // Windows PowerShell reads a script without a BOM in the ANSI code page; the BOM keeps “quotes” and umlauts.
+    // Windows PowerShell reads a script without a BOM in the ANSI code page; the BOM keeps any non-ASCII text intact.
     let source = format!("\u{feff}{}", include_str!("outlook.ps1"));
     let written = std::fs::write(&script, source.as_bytes())
         .and_then(|_| std::fs::write(&input, serde_json::to_vec(&job).unwrap_or_default()));
@@ -172,6 +172,14 @@ pub fn remove() -> Result<Report, String> {
 mod tests {
     use super::*;
     use crate::model::Member;
+
+    /// PowerShell takes curly quotes for string delimiters, so the script stays plain ASCII.
+    #[test]
+    fn script_is_plain_ascii() {
+        let script = include_str!("outlook.ps1");
+        let bad: Vec<(usize, char)> = script.lines().enumerate().flat_map(|(i, l)| l.chars().filter(|c| !c.is_ascii()).map(move |c| (i + 1, c))).collect();
+        assert!(bad.is_empty(), "non-ASCII characters in outlook.ps1 (line, char): {bad:?}");
+    }
 
     #[test]
     fn groups_dedupe_and_hash_contents() {

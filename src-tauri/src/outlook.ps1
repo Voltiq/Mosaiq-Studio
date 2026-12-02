@@ -1,4 +1,4 @@
-# Mosaiq Studio → Outlook (classic, Windows), through Outlook's own object model.
+# Mosaiq Studio to Outlook (classic, Windows), through Outlook's own object model.
 #
 # Every list becomes a contact group in the contacts folder "Mosaiq Studio",
 # which Outlook shows as an address book. Groups carry the list's id and a
@@ -116,7 +116,8 @@ function Write-List($g, $parts) {
             $lastError = $_.Exception.Message
         }
     }
-    throw "“$($g.name)”: $lastError"
+    # Plain ASCII only in this script: PowerShell reads curly quotes as string delimiters.
+    throw ('"' + $g.name + '": ' + $lastError)
 }
 
 try {
