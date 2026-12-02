@@ -38,7 +38,8 @@ export interface SyncState {
 }
 
 const KEY = "mosaiq-studio.sync";
-const DELAY = 2500;
+/** Wait this long after a save before syncing, so a burst of edits becomes one sync. */
+const DELAY = 1200;
 
 function loadPrefs(): Prefs {
   try {

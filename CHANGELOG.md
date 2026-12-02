@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.4 — 2026-12-02
+
+Outlook follows your lists more quickly and more closely.
+
+### Changed
+- Syncing starts about a second after a change instead of two and a half.
+- A group renamed or edited by hand in Outlook is put back to match the list at the next sync.
+- The Mail apps page says how quickly changes arrive, and how to clear a deleted list from the new
+  Outlook's suggestions at once: Exchange keeps deleted items for 14 days, and its search still offers
+  them until they are emptied from Deleted Items › Recover items deleted from this folder.
+
 ## 1.0.3 — 2026-12-02
 
 Your lists in the new Outlook, too.

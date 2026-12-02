@@ -202,6 +202,11 @@ export function AppsPage({ showDialog }: { showDialog: (d: ReactNode) => void })
             )}
             {ol?.installed && (
               <p className="app-hint">
+                {t("Changes reach Outlook within seconds; the suggestions in To of the new Outlook can take a few minutes longer. A list you delete can still be suggested there for up to 14 days, as Exchange keeps deleted items that long: to clear it now, open Deleted Items › Recover items deleted from this folder, select them and delete them.")}
+              </p>
+            )}
+            {ol?.installed && (
+              <p className="app-hint">
                 {t("Outlook may ask once whether Mosaiq Studio may access it; choose Allow. It doesn't have to be open: it starts in the background for a sync.")}
               </p>
             )}

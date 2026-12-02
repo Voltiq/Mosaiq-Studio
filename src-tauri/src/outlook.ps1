@@ -341,6 +341,8 @@ try {
         foreach ($p in $sorted) {
             if ((Get-Prop $p 'MosaiqHash') -ne $g.hash -or [int](Get-Prop $p 'MosaiqParts') -ne $sorted.Count) { $same = $false }
         }
+        # Changed by hand in Outlook (renamed, members added or removed)? Then it is written again.
+        if ($same -and $sorted.Count -eq 1 -and ($sorted[0].DLName -ne $g.name -or $sorted[0].MemberCount -ne @($g.members).Count)) { $same = $false }
         if ($same) {
             $result.unchanged++
             continue

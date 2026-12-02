@@ -321,6 +321,8 @@ export const fr: Record<string, string> = {
     "Chaque personne de vos listes devient un contact, et chaque liste un groupe de contacts, dans le dossier « Mosaiq Studio », qu’Outlook affiche aussi comme carnet d’adresses. Seul ce dossier est modifié.",
   "The new Outlook shows the lists when you type their name in To, and the people under People › Mosaiq Studio; it lists only contact lists from your main Contacts folder under “Your contact lists”.":
     "Le nouvel Outlook propose les listes quand vous tapez leur nom dans À, et montre les personnes sous Contacts › Mosaiq Studio ; sous « Vos listes de contacts », il n’affiche que les listes du dossier Contacts principal.",
+  "Changes reach Outlook within seconds; the suggestions in To of the new Outlook can take a few minutes longer. A list you delete can still be suggested there for up to 14 days, as Exchange keeps deleted items that long: to clear it now, open Deleted Items › Recover items deleted from this folder, select them and delete them.":
+    "Les modifications arrivent dans Outlook en quelques secondes ; les suggestions du champ À du nouvel Outlook peuvent prendre quelques minutes de plus. Une liste supprimée peut encore y être proposée jusqu’à 14 jours, le temps qu’Exchange garde les éléments supprimés : pour l’effacer tout de suite, ouvrez Éléments supprimés › Récupérer les éléments supprimés de ce dossier, sélectionnez-les et supprimez-les.",
   "Where": "Où",
   "People › Contacts › Mosaiq Studio": "Contacts › Contacts › Mosaiq Studio",
   "Version": "Version",
