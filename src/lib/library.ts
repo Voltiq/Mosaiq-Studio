@@ -113,6 +113,7 @@ export function addToLists(lib: Library, listIds: string[], people: Parsed[]): A
   const contacts = [...lib.contacts];
   const renamed = new Map<string, Contact>();
   const ids: string[] = [];
+  const given = new Set<string>();
   for (const p of people) {
     const email = p.email.trim();
     if (!email) continue;
@@ -128,7 +129,10 @@ export function addToLists(lib: Library, listIds: string[], people: Parsed[]): A
       byEmail.set(key, named);
       c = named;
     }
-    if (!ids.includes(c.id)) ids.push(c.id);
+    if (!given.has(c.id)) {
+      given.add(c.id);
+      ids.push(c.id);
+    }
   }
   let added = 0;
   let already = 0;
