@@ -1,0 +1,360 @@
+//! Thunderbird: a "Mosaiq Studio" address book in each chosen profile, with
+//! one mailing list per list.
+//!
+//! The address book is Thunderbird's own format, an SQLite file
+//! (`mosaiq-studio.sqlite`, tables `properties`, `lists` and `list_cards`)
+//! in the profile folder. It is registered through `user.js`, which
+//! Thunderbird reads at every start and never rewrites, so it stays
+//! registered. It is read-only in Thunderbird: the lists are edited in
+//! Mosaiq Studio and written again on every sync. Thunderbird keeps its
+//! address books in memory, so changes made while it runs show after its
+//! next start.
+
+use crate::model::{split_name, Resolved};
+use crate::procs;
+use rusqlite::{params, Connection};
+use serde::Serialize;
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+const DB_FILE: &str = "mosaiq-studio.sqlite";
+const PREF_KEY: &str = "ldap_2.servers.mosaiqstudio";
+const BEGIN: &str = "// BEGIN Mosaiq Studio";
+const END: &str = "// END Mosaiq Studio";
+
+#[derive(Debug, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Profile {
+    /// The profile folder: also its id.
+    pub path: String,
+    pub name: String,
+    pub default: bool,
+    /// The Mosaiq Studio address book is registered in it.
+    pub connected: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    pub installed: bool,
+    pub running: bool,
+    pub profiles: Vec<Profile>,
+}
+
+#[derive(Debug, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Report {
+    pub lists: usize,
+    pub members: usize,
+    pub profiles: usize,
+    /// Thunderbird was open: it shows the changes after its next start.
+    pub restart: bool,
+}
+
+fn base_dir() -> Option<PathBuf> {
+    if cfg!(windows) {
+        std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("Thunderbird"))
+    } else if cfg!(target_os = "macos") {
+        std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Thunderbird"))
+    } else {
+        std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".thunderbird"))
+    }
+}
+
+pub fn is_running() -> bool {
+    procs::running(&["thunderbird.exe", "betterbird.exe", "thunderbird", "thunderbird-bin", "betterbird"])
+}
+
+/// The profiles listed in `profiles.ini`; the one Thunderbird starts with is marked default.
+pub fn profiles_in(base: &Path) -> Vec<Profile> {
+    let Ok(text) = fs::read_to_string(base.join("profiles.ini")) else { return Vec::new() };
+    let mut sections: Vec<(String, HashMap<String, String>)> = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.starts_with('[') && line.ends_with(']') {
+            sections.push((line[1..line.len() - 1].to_string(), HashMap::new()));
+        } else if let (Some((k, v)), Some(s)) = (line.split_once('='), sections.last_mut()) {
+            s.1.insert(k.trim().to_string(), v.trim().to_string());
+        }
+    }
+    // [Install…] Default= names the profile of the installed Thunderbird (newer versions).
+    let install_default: Option<String> =
+        sections.iter().find(|(n, s)| n.starts_with("Install") && s.contains_key("Default")).map(|(_, s)| s["Default"].replace('\\', "/"));
+    let mut out = Vec::new();
+    for (name, s) in &sections {
+        if !name.starts_with("Profile") {
+            continue;
+        }
+        let Some(rel) = s.get("Path") else { continue };
+        let relative = s.get("IsRelative").is_none_or(|v| v == "1");
+        let path = if relative { base.join(rel.replace('/', std::path::MAIN_SEPARATOR_STR)) } else { PathBuf::from(rel) };
+        if !path.is_dir() {
+            continue;
+        }
+        let default = match &install_default {
+            Some(d) => d == &rel.replace('\\', "/"),
+            None => s.get("Default").is_some_and(|v| v == "1"),
+        };
+        out.push(Profile {
+            connected: is_connected(&path),
+            path: path.display().to_string(),
+            name: s.get("Name").cloned().unwrap_or_else(|| rel.clone()),
+            default,
+        });
+    }
+    out.sort_by_key(|p| !p.default);
+    out
+}
+
+pub fn status() -> Status {
+    let profiles = base_dir().map(|b| profiles_in(&b)).unwrap_or_default();
+    Status { installed: !profiles.is_empty(), running: is_running(), profiles }
+}
+
+fn is_connected(profile: &Path) -> bool {
+    fs::read_to_string(profile.join("user.js")).is_ok_and(|s| s.contains(BEGIN))
+}
+
+fn pref_block() -> String {
+    format!(
+        "{BEGIN}: keeps its address book in Thunderbird. Remove it in Mosaiq Studio, not here.\n\
+user_pref(\"{PREF_KEY}.description\", \"Mosaiq Studio\");\n\
+user_pref(\"{PREF_KEY}.dirType\", 101);\n\
+user_pref(\"{PREF_KEY}.filename\", \"{DB_FILE}\");\n\
+user_pref(\"{PREF_KEY}.readOnly\", true);\n\
+{END}\n"
+    )
+}
+
+/// `text` without our block (and the lines between its markers).
+fn without_block(text: &str) -> String {
+    let mut out = String::new();
+    let mut inside = false;
+    for line in text.lines() {
+        if line.starts_with(BEGIN) {
+            inside = true;
+            continue;
+        }
+        if inside {
+            if line.starts_with(END) {
+                inside = false;
+            }
+            continue;
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
+}
+
+fn register(profile: &Path) -> Result<(), String> {
+    let file = profile.join("user.js");
+    let old = fs::read_to_string(&file).unwrap_or_default();
+    let mut text = without_block(&old);
+    if !text.is_empty() && !text.ends_with("\n\n") {
+        text.push('\n');
+    }
+    text.push_str(&pref_block());
+    if text != old {
+        fs::write(&file, text).map_err(|e| format!("Couldn't register the address book in Thunderbird: {e}"))?;
+    }
+    Ok(())
+}
+
+/// Thunderbird doesn't allow these in a mailing list's name.
+fn list_name(name: &str, used: &mut HashSet<String>) -> String {
+    let clean: String = name.chars().map(|c| if ",;\"<>".contains(c) { ' ' } else { c }).collect();
+    let clean = clean.split_whitespace().collect::<Vec<_>>().join(" ");
+    let base = if clean.is_empty() { "List".to_string() } else { clean };
+    let mut candidate = base.clone();
+    let mut n = 2;
+    while !used.insert(candidate.to_lowercase()) {
+        candidate = format!("{base} ({n})");
+        n += 1;
+    }
+    candidate
+}
+
+fn vcard(uid: &str, name: &str, email: &str) -> String {
+    use crate::codec::vcard_escape as e;
+    let (first, last) = split_name(name);
+    let fn_ = if name.is_empty() { email } else { name };
+    format!(
+        "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:{}\r\nN:{};{};;;\r\nEMAIL;PREF=1:{}\r\nUID:{}\r\nEND:VCARD\r\n",
+        e(fn_),
+        e(&last),
+        e(&first),
+        email,
+        uid
+    )
+}
+
+/// Writes the whole address book again: every list and the people in them.
+pub fn write_book(file: &Path, lists: &[Resolved]) -> Result<(usize, usize), String> {
+    let err = |e: rusqlite::Error| format!("Couldn't write Thunderbird's address book: {e}");
+    let mut conn = Connection::open(file).map_err(err)?;
+    conn.busy_timeout(Duration::from_secs(8)).map_err(err)?;
+    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(err)?;
+    if version == 0 {
+        conn.execute_batch(
+            "PRAGMA journal_mode=WAL;
+             CREATE TABLE IF NOT EXISTS properties (card TEXT, name TEXT, value TEXT);
+             CREATE TABLE IF NOT EXISTS lists (uid TEXT PRIMARY KEY, name TEXT, nickName TEXT, description TEXT);
+             CREATE TABLE IF NOT EXISTS list_cards (list TEXT, card TEXT, PRIMARY KEY(list, card));
+             CREATE INDEX IF NOT EXISTS properties_card ON properties(card);
+             CREATE INDEX IF NOT EXISTS properties_name ON properties(name);
+             PRAGMA user_version = 3;",
+        )
+        .map_err(err)?;
+    }
+    let modified = crate::store::now_secs().to_string();
+    let tx = conn.transaction().map_err(err)?;
+    tx.execute_batch("DELETE FROM properties; DELETE FROM lists; DELETE FROM list_cards;").map_err(err)?;
+    let mut cards: HashSet<String> = HashSet::new();
+    let mut by_email: HashMap<String, String> = HashMap::new();
+    let mut used = HashSet::new();
+    let mut members = 0;
+    {
+        let mut prop = tx.prepare("INSERT INTO properties (card, name, value) VALUES (?1, ?2, ?3)").map_err(err)?;
+        let mut list = tx.prepare("INSERT INTO lists (uid, name, nickName, description) VALUES (?1, ?2, '', ?3)").map_err(err)?;
+        let mut link = tx.prepare("INSERT OR IGNORE INTO list_cards (list, card) VALUES (?1, ?2)").map_err(err)?;
+        for l in lists {
+            list.execute(params![l.id, list_name(&l.name, &mut used), l.description]).map_err(err)?;
+            for m in &l.members {
+                // One card per address, even if the library somehow has two contacts with it.
+                let card = by_email.entry(m.email.to_lowercase()).or_insert_with(|| m.id.clone()).clone();
+                if cards.insert(card.clone()) {
+                    let (first, last) = split_name(&m.name);
+                    for (k, v) in [
+                        ("_vCard", vcard(&card, &m.name, &m.email)),
+                        ("DisplayName", if m.name.is_empty() { m.email.clone() } else { m.name.clone() }),
+                        ("FirstName", first),
+                        ("LastName", last),
+                        ("PrimaryEmail", m.email.clone()),
+                        ("LowercasePrimaryEmail", m.email.to_lowercase()),
+                        ("LastModifiedDate", modified.clone()),
+                    ] {
+                        if !v.is_empty() {
+                            prop.execute(params![card, k, v]).map_err(err)?;
+                        }
+                    }
+                }
+                if link.execute(params![l.id, card]).map_err(err)? > 0 {
+                    members += 1;
+                }
+            }
+        }
+    }
+    tx.commit().map_err(err)?;
+    Ok((lists.len(), members))
+}
+
+pub fn sync(profiles: &[String], lists: &[Resolved]) -> Result<Report, String> {
+    let mut report = Report { restart: is_running(), ..Default::default() };
+    for p in profiles {
+        let dir = PathBuf::from(p);
+        if !dir.is_dir() {
+            return Err(format!("The Thunderbird profile folder is gone: {p}"));
+        }
+        register(&dir)?;
+        let (l, m) = write_book(&dir.join(DB_FILE), lists)?;
+        report.lists = l;
+        report.members = m;
+        report.profiles += 1;
+    }
+    Ok(report)
+}
+
+/// Takes the address book out of a profile again. Thunderbird must be closed, or it writes the registration back.
+pub fn disconnect(profile: &str) -> Result<(), String> {
+    if is_running() {
+        return Err("Close Thunderbird first, then try again.".into());
+    }
+    let dir = PathBuf::from(profile);
+    let user = dir.join("user.js");
+    if let Ok(text) = fs::read_to_string(&user) {
+        let rest = without_block(&text);
+        if rest.trim().is_empty() {
+            let _ = fs::remove_file(&user);
+        } else {
+            fs::write(&user, rest.trim_end().to_string() + "\n").map_err(|e| format!("Couldn't change user.js: {e}"))?;
+        }
+    }
+    let prefs = dir.join("prefs.js");
+    if let Ok(text) = fs::read_to_string(&prefs) {
+        let key = format!("\"{PREF_KEY}.");
+        let kept: String = text.lines().filter(|l| !l.contains(&key)).map(|l| format!("{l}\n")).collect();
+        if kept.trim_end() != text.trim_end() {
+            fs::write(&prefs, kept).map_err(|e| format!("Couldn't change prefs.js: {e}"))?;
+        }
+    }
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = fs::remove_file(dir.join(format!("{DB_FILE}{suffix}")));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::Member;
+
+    #[test]
+    fn reads_profiles_ini() {
+        let base = tempfile::tempdir().unwrap();
+        fs::create_dir_all(base.path().join("Profiles/abc.default")).unwrap();
+        fs::create_dir_all(base.path().join("Profiles/xyz.default-release")).unwrap();
+        fs::write(
+            base.path().join("profiles.ini"),
+            "[Install308046B0AF4A39CB]\nDefault=Profiles/xyz.default-release\nLocked=1\n\n[Profile1]\nName=default\nIsRelative=1\nPath=Profiles/abc.default\nDefault=1\n\n[Profile0]\nName=default-release\nIsRelative=1\nPath=Profiles/xyz.default-release\n\n[Profile2]\nName=gone\nIsRelative=1\nPath=Profiles/missing\n",
+        )
+        .unwrap();
+        let p = profiles_in(base.path());
+        assert_eq!(p.len(), 2);
+        assert_eq!(p[0].name, "default-release");
+        assert!(p[0].default && !p[1].default);
+    }
+
+    #[test]
+    fn registers_writes_and_removes() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("user.js"), "user_pref(\"mine\", 1);\n").unwrap();
+        fs::write(dir.path().join("prefs.js"), "user_pref(\"a\", 1);\nuser_pref(\"ldap_2.servers.mosaiqstudio.uid\", \"x\");\n").unwrap();
+        let anna = Member { id: "c1".into(), email: "anna@x.de".into(), name: "Anna Müller".into() };
+        let ben = Member { id: "c2".into(), email: "ben@x.de".into(), name: "".into() };
+        let lists = vec![
+            Resolved { id: "l1".into(), name: "Team; Nord".into(), description: "d".into(), members: vec![anna.clone(), ben] },
+            Resolved { id: "l2".into(), name: "Team, Nord".into(), description: "".into(), members: vec![anna] },
+        ];
+        register(dir.path()).unwrap();
+        register(dir.path()).unwrap();
+        let user = fs::read_to_string(dir.path().join("user.js")).unwrap();
+        assert_eq!(user.matches(BEGIN).count(), 1);
+        assert!(user.starts_with("user_pref(\"mine\", 1);"));
+        assert!(is_connected(dir.path()));
+
+        let db = dir.path().join(DB_FILE);
+        assert_eq!(write_book(&db, &lists).unwrap(), (2, 3));
+        // A second write replaces, not adds.
+        assert_eq!(write_book(&db, &lists).unwrap(), (2, 3));
+        let conn = Connection::open(&db).unwrap();
+        let names: Vec<String> = conn.prepare("SELECT name FROM lists ORDER BY name").unwrap().query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
+        assert_eq!(names, vec!["Team Nord", "Team Nord (2)"]);
+        let cards: i64 = conn.query_row("SELECT COUNT(DISTINCT card) FROM properties", [], |r| r.get(0)).unwrap();
+        assert_eq!(cards, 2);
+        let email: String = conn.query_row("SELECT value FROM properties WHERE card='c1' AND name='PrimaryEmail'", [], |r| r.get(0)).unwrap();
+        assert_eq!(email, "anna@x.de");
+        let v: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(v, 3);
+        drop(conn);
+
+        if !is_running() {
+            disconnect(&dir.path().display().to_string()).unwrap();
+            assert_eq!(fs::read_to_string(dir.path().join("user.js")).unwrap(), "user_pref(\"mine\", 1);\n");
+            assert_eq!(fs::read_to_string(dir.path().join("prefs.js")).unwrap(), "user_pref(\"a\", 1);\n");
+            assert!(!db.exists());
+        }
+    }
+}

@@ -1,0 +1,279 @@
+/*
+ * Changes to the library, as pure functions: each takes a library and
+ * returns a new one (the old one goes onto the undo stack untouched).
+ *
+ * Every address is one contact; lists hold contact ids. A contact that
+ * no list holds any more is dropped, so removing someone from their last
+ * list removes them altogether.
+ */
+
+import { emailKey, type Parsed } from "./address";
+import type { Contact, Library, MailList } from "./types";
+
+export const EMPTY: Library = { version: 1, contacts: [], lists: [] };
+
+export function newId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === "x" ? r : (r & 3) | 8).toString(16);
+  });
+}
+
+/** Contacts by id. */
+export function contactMap(lib: Library): Map<string, Contact> {
+  return new Map(lib.contacts.map((c) => [c.id, c]));
+}
+
+/** Contacts by address (lower case). */
+export function emailMap(lib: Library): Map<string, Contact> {
+  return new Map(lib.contacts.map((c) => [emailKey(c.email), c]));
+}
+
+/** For each contact, the lists it's in. */
+export function listsOf(lib: Library): Map<string, MailList[]> {
+  const out = new Map<string, MailList[]>();
+  for (const l of lib.lists) {
+    for (const m of l.members) {
+      const arr = out.get(m);
+      if (arr) arr.push(l);
+      else out.set(m, [l]);
+    }
+  }
+  return out;
+}
+
+/** Drops contacts that no list holds. */
+export function prune(lib: Library): Library {
+  const used = new Set(lib.lists.flatMap((l) => l.members));
+  if (used.size === lib.contacts.length) return lib;
+  return { ...lib, contacts: lib.contacts.filter((c) => used.has(c.id)) };
+}
+
+/** A name not used by another list yet: "Team", "Team 2", "Team 3"… */
+export function uniqueListName(lib: Library, wanted: string, except?: string): string {
+  const taken = new Set(lib.lists.filter((l) => l.id !== except).map((l) => l.name.trim().toLowerCase()));
+  const base = wanted.trim();
+  if (!taken.has(base.toLowerCase())) return base;
+  const stem = base.replace(/\s+\d+$/, "");
+  for (let n = 2; ; n++) {
+    const candidate = `${stem} ${n}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+}
+
+function touch(list: MailList, patch: Partial<MailList>): MailList {
+  return { ...list, ...patch, modified: Date.now() };
+}
+
+function mapList(lib: Library, id: string, fn: (l: MailList) => MailList): Library {
+  return { ...lib, lists: lib.lists.map((l) => (l.id === id ? fn(l) : l)) };
+}
+
+export function createList(lib: Library, name: string, color: string, description = ""): { lib: Library; id: string } {
+  const now = Date.now();
+  const list: MailList = { id: newId(), name: uniqueListName(lib, name), description, color, members: [], created: now, modified: now };
+  return { lib: { ...lib, lists: [...lib.lists, list] }, id: list.id };
+}
+
+export function updateList(lib: Library, id: string, patch: Partial<Pick<MailList, "name" | "description" | "color">>): Library {
+  return mapList(lib, id, (l) => touch(l, patch));
+}
+
+export function deleteLists(lib: Library, ids: string[]): Library {
+  const gone = new Set(ids);
+  return prune({ ...lib, lists: lib.lists.filter((l) => !gone.has(l.id)) });
+}
+
+export function duplicateList(lib: Library, id: string, copyName: (name: string) => string): { lib: Library; id: string } {
+  const source = lib.lists.find((l) => l.id === id);
+  if (!source) return { lib, id };
+  const now = Date.now();
+  const copy: MailList = { ...source, id: newId(), name: uniqueListName(lib, copyName(source.name)), members: [...source.members], created: now, modified: now };
+  const at = lib.lists.indexOf(source) + 1;
+  return { lib: { ...lib, lists: [...lib.lists.slice(0, at), copy, ...lib.lists.slice(at)] }, id: copy.id };
+}
+
+export interface AddResult {
+  lib: Library;
+  /** Addresses that weren't in the list before. */
+  added: number;
+  /** Addresses the list already had. */
+  already: number;
+  /** Contact ids of everyone given, new or not (to select them afterwards). */
+  ids: string[];
+}
+
+/**
+ * Adds addresses to lists, reusing the contact when the address is known.
+ * A known contact without a name gets the name given here.
+ */
+export function addToLists(lib: Library, listIds: string[], people: Parsed[]): AddResult {
+  const byEmail = emailMap(lib);
+  const contacts = [...lib.contacts];
+  const renamed = new Map<string, Contact>();
+  const ids: string[] = [];
+  for (const p of people) {
+    const email = p.email.trim();
+    if (!email) continue;
+    const key = emailKey(email);
+    let c = byEmail.get(key);
+    if (!c) {
+      c = { id: newId(), email, name: p.name.trim() };
+      byEmail.set(key, c);
+      contacts.push(c);
+    } else if (!c.name && p.name.trim()) {
+      const named = { ...c, name: p.name.trim() };
+      renamed.set(c.id, named);
+      byEmail.set(key, named);
+      c = named;
+    }
+    if (!ids.includes(c.id)) ids.push(c.id);
+  }
+  let added = 0;
+  let already = 0;
+  const targets = new Set(listIds);
+  const lists = lib.lists.map((l) => {
+    if (!targets.has(l.id)) return l;
+    const have = new Set(l.members);
+    const fresh = ids.filter((id) => !have.has(id));
+    added += fresh.length;
+    already += ids.length - fresh.length;
+    return fresh.length ? touch(l, { members: [...l.members, ...fresh] }) : l;
+  });
+  return {
+    lib: { ...lib, lists, contacts: contacts.map((c) => renamed.get(c.id) ?? c) },
+    added,
+    already,
+    ids,
+  };
+}
+
+export function removeFromList(lib: Library, listId: string, contactIds: string[]): Library {
+  const gone = new Set(contactIds);
+  return prune(mapList(lib, listId, (l) => touch(l, { members: l.members.filter((m) => !gone.has(m)) })));
+}
+
+/** Copies contacts into another list (they stay where they are). */
+export function copyToList(lib: Library, contactIds: string[], targetId: string): { lib: Library; added: number } {
+  let added = 0;
+  const next = mapList(lib, targetId, (l) => {
+    const have = new Set(l.members);
+    const fresh = contactIds.filter((id) => !have.has(id));
+    added = fresh.length;
+    return fresh.length ? touch(l, { members: [...l.members, ...fresh] }) : l;
+  });
+  return { lib: next, added };
+}
+
+export function moveToList(lib: Library, contactIds: string[], fromId: string, targetId: string): { lib: Library; added: number } {
+  const copied = copyToList(lib, contactIds, targetId);
+  return { lib: removeFromList(copied.lib, fromId, contactIds), added: copied.added };
+}
+
+/** Removes contacts from every list. */
+export function deleteContacts(lib: Library, contactIds: string[]): Library {
+  const gone = new Set(contactIds);
+  return prune({
+    ...lib,
+    lists: lib.lists.map((l) => (l.members.some((m) => gone.has(m)) ? touch(l, { members: l.members.filter((m) => !gone.has(m)) }) : l)),
+  });
+}
+
+/**
+ * Changes a contact's name or address everywhere. When the new address
+ * belongs to another contact, the two become one (in every list of both).
+ */
+export function editContact(lib: Library, id: string, patch: { name?: string; email?: string }): { lib: Library; mergedInto: string | null } {
+  const c = lib.contacts.find((x) => x.id === id);
+  if (!c) return { lib, mergedInto: null };
+  const email = patch.email?.trim() ?? c.email;
+  const name = patch.name?.trim() ?? c.name;
+  const other = lib.contacts.find((x) => x.id !== id && emailKey(x.email) === emailKey(email));
+  if (!other) {
+    return { lib: { ...lib, contacts: lib.contacts.map((x) => (x.id === id ? { ...x, email, name } : x)) }, mergedInto: null };
+  }
+  const lists = lib.lists.map((l) => {
+    if (!l.members.includes(id)) return l;
+    const members = l.members.includes(other.id) ? l.members.filter((m) => m !== id) : l.members.map((m) => (m === id ? other.id : m));
+    return touch(l, { members });
+  });
+  const contacts = lib.contacts
+    .filter((x) => x.id !== id)
+    .map((x) => (x.id === other.id && !x.name && name ? { ...x, name } : x));
+  return { lib: prune({ ...lib, lists, contacts }), mergedInto: other.id };
+}
+
+/** One row of an import: an address, its name, and the lists it goes into (for "one list per value"). */
+export interface ImportRow {
+  email: string;
+  name: string;
+  lists: string[];
+}
+
+export type ImportTarget =
+  | { kind: "new"; name: string; color: string }
+  | { kind: "existing"; id: string }
+  | { kind: "split"; fallback: string; colors: string[] };
+
+export interface ImportResult {
+  lib: Library;
+  /** The lists that received addresses; the first is shown afterwards. */
+  lists: string[];
+  created: number;
+  added: number;
+  already: number;
+}
+
+export function importRows(lib: Library, rows: ImportRow[], target: ImportTarget): ImportResult {
+  let next = lib;
+  let created = 0;
+  let added = 0;
+  let already = 0;
+  const touched: string[] = [];
+  const into = (listId: string, people: Parsed[]) => {
+    const r = addToLists(next, [listId], people);
+    next = r.lib;
+    added += r.added;
+    already += r.already;
+    if (!touched.includes(listId)) touched.push(listId);
+  };
+  if (target.kind === "existing") {
+    into(target.id, rows);
+  } else if (target.kind === "new") {
+    const c = createList(next, target.name || "Import", target.color);
+    next = c.lib;
+    created++;
+    into(c.id, rows);
+  } else {
+    // One list per value; a name that matches an existing list (case aside) adds to it.
+    const groups = new Map<string, { name: string; rows: Parsed[] }>();
+    for (const r of rows) {
+      const names = r.lists.length ? r.lists : [target.fallback];
+      for (const n of names) {
+        const key = n.trim().toLowerCase();
+        if (!key) continue;
+        const g = groups.get(key) ?? { name: n.trim(), rows: [] };
+        g.rows.push(r);
+        groups.set(key, g);
+      }
+    }
+    let i = 0;
+    for (const [key, g] of groups) {
+      let list = next.lists.find((l) => l.name.trim().toLowerCase() === key);
+      if (!list) {
+        const c = createList(next, g.name, target.colors[i++ % target.colors.length]);
+        next = c.lib;
+        created++;
+        list = next.lists.find((l) => l.id === c.id);
+      }
+      if (list) into(list.id, g.rows);
+    }
+  }
+  return { lib: next, lists: touched, created, added, already };
+}
+
+/** The lists' members with their contacts, skipping ids whose contact is missing. */
+export function membersOf(lib: Library, list: MailList, contacts = contactMap(lib)): Contact[] {
+  return list.members.map((id) => contacts.get(id)).filter((c): c is Contact => !!c);
+}

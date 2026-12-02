@@ -1,0 +1,178 @@
+/*
+ * A stand-in for the Rust side, so the interface can be worked on in a
+ * plain browser (`npm run dev` → localhost:1420). Never part of the app.
+ */
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+import type { Library } from "./types";
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+function sample(): Library {
+  const people = [
+    ["Anna Schmidt", "anna.schmidt@nordwind.de"],
+    ["Ben Meier", "ben.meier@nordwind.de"],
+    ["Clara Fischer", "clara@fischer-design.de"],
+    ["David Wagner", "d.wagner@gmial.com"],
+    ["Elif Yılmaz", "elif.yilmaz@nordwind.de"],
+    ["François Martin", "f.martin@atelier-martin.fr"],
+    ["Greta Hoffmann", "greta.hoffmann@web.de"],
+    ["Hugo Laurent", "hugo.laurent@orange.fr"],
+    ["Inés García", "ines.garcia@correo.es"],
+    ["Jonas Becker", "jonas.becker@nordwind.de"],
+    ["", "info@sportverein-ost.de"],
+    ["Katrin Wolf", "katrin.wolf@t-online.de"],
+    ["Lukas Schulz", "lukas@schulz-it"],
+    ["Mia Neumann", "mia.neumann@nordwind.de"],
+  ];
+  const contacts = people.map(([name, email], i) => ({ id: id(i + 1), name, email }));
+  const now = Date.now();
+  const list = (n: number, name: string, color: string, description: string, members: number[]) => ({
+    id: id(100 + n),
+    name,
+    description,
+    color,
+    members: members.map((m) => id(m)),
+    created: now - n * 86400e3,
+    modified: now - n * 3600e3,
+  });
+  return {
+    version: 1,
+    contacts,
+    lists: [
+      list(1, "Team Nordwind", "violet", "Everyone in the Hamburg office", [1, 2, 5, 10, 14]),
+      list(2, "Customers 2026", "blue", "", [3, 4, 6, 7, 8, 9, 12, 13]),
+      list(3, "Sports club board", "green", "Meets on the first Monday", [2, 11, 12, 7]),
+      list(4, "Newsletter", "orange", "", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]),
+    ],
+  };
+}
+
+export function mockUpdate() {
+  return {
+    version: "1.1.0",
+    currentVersion: "1.0.0",
+    body: "Bring your existing lists in.\n\n### Added\n- **Import from Outlook**: contact groups from any folder.\n- **Import from Thunderbird**: mailing lists from every address book.\n\n### Changed\n- Large lists open faster.\n\n**Install:** download the installer below.",
+    async downloadAndInstall(onEvent: (e: any) => void) {
+      onEvent({ event: "Started", data: { contentLength: 3_600_000 } });
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 120));
+        onEvent({ event: "Progress", data: { chunkLength: 180_000 } });
+      }
+      throw "Not available in the browser preview";
+    },
+  } as any;
+}
+
+export function installMockBackend() {
+  const key = "mosaiq-studio.mock-library";
+  let library: Library;
+  try {
+    library = JSON.parse(localStorage.getItem(key) ?? "null") ?? sample();
+  } catch {
+    library = sample();
+  }
+  if (new URLSearchParams(location.search).has("empty")) library = { version: 1, contacts: [], lists: [] };
+  const callbacks = new Map<number, (e: unknown) => void>();
+  let nextCb = 1;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  let tbConnected = false;
+
+  const handlers: Record<string, (args: any) => unknown> = {
+    load_library: () => ({ library, warning: null, folder: "C:\\Users\\Alex\\AppData\\Roaming\\com.volti.mosaiq-studio" }),
+    save_library: ({ library: lib }) => {
+      library = lib;
+      try {
+        localStorage.setItem(key, JSON.stringify(lib));
+      } catch {
+        // Fine in a preview.
+      }
+      return null;
+    },
+    data_folder: () => "C:\\Users\\Alex\\AppData\\Roaming\\com.volti.mosaiq-studio",
+    read_import: async () => {
+      await wait(200);
+      return {
+        name: "Mitglieder",
+        kind: "sheet",
+        tables: [
+          {
+            name: "Tabelle1",
+            rows: [
+              ["Vorname", "Nachname", "E-Mail", "Gruppe"],
+              ["Paula", "Krause", "paula.krause@example.de", "Vorstand"],
+              ["Tim", "Busch", "tim.busch@example.de", "Jugend; Vorstand"],
+              ["Sara", "Kühn", "sara.kuehn@example.de", "Jugend"],
+              ["Ole", "Brandt", "ole.brandt(at)example.de", "Jugend"],
+              ["Nina", "Vogel", "nina.vogel@example.de", ""],
+              ["", "", "", ""],
+              ["Paula", "Krause", "Paula.Krause@example.de", "Senioren"],
+            ],
+          },
+          { name: "Tabelle2", rows: [["Name", "Mail"], ["Uwe Lang", "uwe@lang.de"]] },
+        ],
+        text: null,
+      };
+    },
+    export_lists: async () => {
+      await wait(300);
+      return null;
+    },
+    outlook_status: () => ({ installed: true, running: false, version: "16", newOutlook: false }),
+    outlook_sync: async () => {
+      await wait(1400);
+      return { ok: true, error: null, created: 1, updated: 2, removed: 0, unchanged: 1, parts: 4, skipped: [] };
+    },
+    outlook_remove: async () => {
+      await wait(800);
+      return { ok: true, error: null, created: 0, updated: 0, removed: 1, unchanged: 0, parts: 0, skipped: [] };
+    },
+    thunderbird_status: () => ({
+      installed: true,
+      running: true,
+      profiles: [
+        { path: "C:\\Users\\Alex\\AppData\\Roaming\\Thunderbird\\Profiles\\x1.default-release", name: "default-release", default: true, connected: tbConnected },
+        { path: "C:\\Users\\Alex\\AppData\\Roaming\\Thunderbird\\Profiles\\y2.work", name: "work", default: false, connected: false },
+      ],
+    }),
+    thunderbird_sync: async ({ profiles }) => {
+      await wait(600);
+      tbConnected = true;
+      return { lists: library.lists.length, members: library.lists.reduce((n, l) => n + l.members.length, 0), profiles: profiles.length, restart: true };
+    },
+    thunderbird_disconnect: () => {
+      throw "Close Thunderbird first, then try again.";
+    },
+    "plugin:app|version": () => "1.0.0",
+    "plugin:updater|check": () => null,
+    "plugin:window|is_maximized": () => false,
+    "plugin:event|listen": () => nextCb++,
+    "plugin:event|unlisten": () => null,
+    "plugin:dialog|open": () => "C:\\Users\\Alex\\Documents\\Mitglieder.xlsx",
+    "plugin:dialog|save": ({ options }) => `C:\\Users\\Alex\\Documents\\${options?.defaultPath ?? "export.csv"}`,
+    "plugin:opener|reveal_item_in_dir": () => null,
+    "plugin:opener|open_path": () => null,
+    "plugin:opener|open_url": ({ url }) => {
+      console.info("open", url);
+      return null;
+    },
+  };
+  (window as any).__TAURI_INTERNALS__ = {
+    transformCallback: (cb: (e: unknown) => void) => {
+      const n = nextCb++;
+      callbacks.set(n, cb);
+      return n;
+    },
+    unregisterCallback: (n: number) => callbacks.delete(n),
+    invoke: async (cmd: string, args: any) => {
+      const handler = handlers[cmd];
+      if (!handler) {
+        if (cmd.startsWith("plugin:window|") || cmd.startsWith("plugin:webview|")) return null;
+        throw new Error(`Not available in the browser preview: ${cmd}`);
+      }
+      return handler(args ?? {});
+    },
+    metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
+  };
+}

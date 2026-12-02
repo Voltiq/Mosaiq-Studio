@@ -1,0 +1,46 @@
+[package]
+name = "mosaiq-studio"
+version = "1.0.0"
+description = "Mosaiq Studio: mail distribution lists for Outlook, Thunderbird and every other mail app"
+license = "MIT"
+repository = "https://github.com/Voltiq/Mosaiq-Studio"
+authors = ["Voltiq"]
+edition = "2021"
+
+[lib]
+name = "mosaiq_studio_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+tauri-plugin-dialog = "2"
+# One window: a second launch brings the open one to the front.
+tauri-plugin-single-instance = "2"
+# Updates from GitHub Releases, checked against the public key in tauri.conf.json; then a restart.
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+calamine = "0.39.0"
+csv = "1.4.0"
+encoding_rs = "0.8.44"
+rust_xlsxwriter = "0.105.0"
+regex = "1.13.2"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading"] }
+winreg = "0.56.0"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = 3
+
+[dev-dependencies]
+tempfile = "3.27.0"

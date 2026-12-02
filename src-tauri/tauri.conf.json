@@ -1,0 +1,67 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Mosaiq Studio",
+  "version": "1.0.0",
+  "identifier": "com.volti.mosaiq-studio",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Mosaiq Studio",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 900,
+        "minHeight": 560,
+        "decorations": false,
+        "resizable": true,
+        "center": true,
+        "dragDropEnabled": true,
+        "backgroundColor": "#0D0E11"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEExMDI3RkJCMUEzNTBFMEQKUldRTkRqVWF1MzhDb2JtaVZYQ2JVbldkS2h3NEpBNS8vVjhEWHhTVkhlMHpQcERoNHFxKzJYRTQK",
+      "endpoints": ["https://github.com/Voltiq/Mosaiq-Studio/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "createUpdaterArtifacts": true,
+    "targets": ["nsis"],
+    "publisher": "Voltiq",
+    "copyright": "© 2026 Voltiq",
+    "category": "Productivity",
+    "shortDescription": "Mail distribution lists, made easy",
+    "longDescription": "Mosaiq Studio gathers email addresses into named distribution lists, imports them from Excel, CSV, vCard and LDIF, and keeps them as contact groups in Outlook and mailing lists in Thunderbird, with exports for every other mail app.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "../installer/header.bmp",
+        "sidebarImage": "../installer/sidebar.bmp",
+        "displayLanguageSelector": false,
+        "languages": ["English", "German", "French", "Spanish"]
+      }
+    }
+  }
+}

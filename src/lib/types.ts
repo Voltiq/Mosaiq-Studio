@@ -1,0 +1,86 @@
+/* The shapes that cross between the interface and Rust. */
+
+export interface Contact {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export interface MailList {
+  id: string;
+  name: string;
+  description: string;
+  /** One of COLORS (lib/colors.ts). */
+  color: string;
+  /** Contact ids, in the order they were added. */
+  members: string[];
+  /** Milliseconds since 1970. */
+  created: number;
+  modified: number;
+}
+
+export interface Library {
+  version: number;
+  contacts: Contact[];
+  lists: MailList[];
+}
+
+export interface Loaded {
+  library: Library;
+  warning: string | null;
+  folder: string;
+}
+
+export interface Table {
+  name: string;
+  rows: string[][];
+}
+
+export interface ImportFile {
+  name: string;
+  kind: "sheet" | "csv" | "vcard" | "ldif" | "text";
+  tables: Table[];
+  text: string | null;
+}
+
+export interface TbProfile {
+  path: string;
+  name: string;
+  default: boolean;
+  connected: boolean;
+}
+
+export interface TbStatus {
+  installed: boolean;
+  running: boolean;
+  profiles: TbProfile[];
+}
+
+export interface TbReport {
+  lists: number;
+  members: number;
+  profiles: number;
+  restart: boolean;
+}
+
+export interface OlStatus {
+  installed: boolean;
+  running: boolean;
+  version: string | null;
+  newOutlook: boolean;
+}
+
+export interface OlReport {
+  ok: boolean;
+  error: string | null;
+  created: number;
+  updated: number;
+  removed: number;
+  unchanged: number;
+  parts: number;
+  skipped: string[];
+}
+
+export type ExportFormat = "xlsx" | "csv" | "google" | "outlook" | "vcard3" | "vcard4" | "ldif";
+
+export type ThemePreference = "light" | "dark" | "system";

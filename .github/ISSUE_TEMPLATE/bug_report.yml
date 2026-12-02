@@ -1,0 +1,38 @@
+name: Bug report
+description: Something doesn't work, or shows the wrong thing.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Mosaiq Studio version
+      description: Settings › About.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+  - type: dropdown
+    id: app
+    attributes:
+      label: Which mail app is it about?
+      options:
+        - None (lists, import or export)
+        - Outlook (classic)
+        - Thunderbird
+        - Another app (through an export)
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: For an import, what kind of file it was (Excel, CSV…) and how its columns look; for a mail app, its version. Screenshots help, but check they show no addresses you'd rather keep private.

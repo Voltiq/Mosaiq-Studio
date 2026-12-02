@@ -1,0 +1,216 @@
+/*
+ * Keeping the mail apps up to date. Each app that is switched on is synced
+ * a few seconds after a change has been saved (and once at start), one
+ * sync at a time per app; a change during a sync starts another one after.
+ */
+
+import { useSyncExternalStore } from "react";
+import * as api from "./api";
+import { t } from "./i18n";
+import { onSaved } from "./store";
+import { toast } from "./toast";
+import type { OlStatus, TbStatus } from "./types";
+
+export type App = "outlook" | "thunderbird";
+
+export interface Prefs {
+  outlook: boolean;
+  thunderbird: boolean;
+  /** Profile folders that get the address book. */
+  profiles: string[];
+}
+
+export interface AppState {
+  busy: boolean;
+  /** When the last sync finished well. */
+  last: number | null;
+  error: string | null;
+  /** A note about the last sync, like "Thunderbird shows the changes after its next start." */
+  note: string | null;
+}
+
+export interface SyncState {
+  prefs: Prefs;
+  outlook: AppState;
+  thunderbird: AppState;
+  outlookStatus: OlStatus | null;
+  thunderbirdStatus: TbStatus | null;
+}
+
+const KEY = "mosaiq-studio.sync";
+const DELAY = 2500;
+
+function loadPrefs(): Prefs {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    return {
+      outlook: s.outlook === true,
+      thunderbird: s.thunderbird === true,
+      profiles: Array.isArray(s.profiles) ? s.profiles.filter((p: unknown) => typeof p === "string") : [],
+    };
+  } catch {
+    return { outlook: false, thunderbird: false, profiles: [] };
+  }
+}
+
+function loadLast(app: App): number | null {
+  try {
+    const v = Number(localStorage.getItem(`${KEY}.${app}.last`));
+    return v > 0 ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+const idle = (app: App): AppState => ({ busy: false, last: loadLast(app), error: null, note: null });
+
+let state: SyncState = { prefs: loadPrefs(), outlook: idle("outlook"), thunderbird: idle("thunderbird"), outlookStatus: null, thunderbirdStatus: null };
+const listeners = new Set<() => void>();
+
+function set(patch: Partial<SyncState>) {
+  state = { ...state, ...patch };
+  listeners.forEach((f) => f());
+}
+
+function setApp(app: App, patch: Partial<AppState>) {
+  set({ [app]: { ...state[app], ...patch } } as Partial<SyncState>);
+}
+
+export const getSync = () => state;
+
+export function useSync(): SyncState {
+  return useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    () => state,
+  );
+}
+
+export function setPrefs(patch: Partial<Prefs>) {
+  set({ prefs: { ...state.prefs, ...patch } });
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state.prefs));
+  } catch {
+    // Not remembered.
+  }
+}
+
+export async function refreshStatus() {
+  const [ol, tb] = await Promise.all([api.outlookStatus().catch(() => null), api.thunderbirdStatus().catch(() => null)]);
+  set({ outlookStatus: ol, thunderbirdStatus: tb });
+  // Profiles that were chosen but are gone are dropped.
+  if (tb && state.prefs.profiles.length) {
+    const exist = state.prefs.profiles.filter((p) => tb.profiles.some((x) => x.path === p));
+    if (exist.length !== state.prefs.profiles.length) setPrefs({ profiles: exist });
+  }
+}
+
+const again: Record<App, boolean> = { outlook: false, thunderbird: false };
+
+function finished(app: App, note: string | null) {
+  const now = Date.now();
+  try {
+    localStorage.setItem(`${KEY}.${app}.last`, String(now));
+  } catch {
+    // Not remembered.
+  }
+  setApp(app, { busy: false, last: now, error: null, note });
+}
+
+function failed(app: App, e: unknown, quiet: boolean) {
+  const message = api.errorText(e);
+  const was = state[app].error;
+  setApp(app, { busy: false, error: message });
+  if (!quiet || was !== message) {
+    toast({ kind: "error", title: app === "outlook" ? t("Couldn't sync with Outlook") : t("Couldn't sync with Thunderbird"), description: message });
+  }
+}
+
+/** Writes every list to Outlook now. `quiet`: an automatic sync, which only speaks up about a new problem. */
+export async function syncOutlook(quiet = false): Promise<boolean> {
+  if (state.outlook.busy) {
+    again.outlook = true;
+    return false;
+  }
+  setApp("outlook", { busy: true });
+  try {
+    const r = await api.outlookSync();
+    const skipped = r.skipped.length ? t("Outlook couldn't use {0} addresses: {1}", r.skipped.length, r.skipped.slice(0, 5).join(", ")) : null;
+    finished("outlook", skipped);
+    if (!quiet) {
+      toast({
+        kind: skipped ? "warning" : "success",
+        title: t("Outlook is up to date"),
+        description: skipped ?? t("{0} new, {1} changed, {2} removed, {3} unchanged.", r.created, r.updated, r.removed, r.unchanged),
+      });
+    }
+    return true;
+  } catch (e) {
+    failed("outlook", e, quiet);
+    return false;
+  } finally {
+    if (again.outlook) {
+      again.outlook = false;
+      void syncOutlook(true);
+    }
+  }
+}
+
+export async function syncThunderbird(quiet = false): Promise<boolean> {
+  const profiles = state.prefs.profiles;
+  if (!profiles.length) return false;
+  if (state.thunderbird.busy) {
+    again.thunderbird = true;
+    return false;
+  }
+  setApp("thunderbird", { busy: true });
+  try {
+    const r = await api.thunderbirdSync(profiles);
+    const note = r.restart ? t("Thunderbird is open: it shows the changes after its next start.") : null;
+    finished("thunderbird", note);
+    if (!quiet) {
+      toast({
+        kind: "success",
+        title: t("Thunderbird is up to date"),
+        description: note ?? t("{0} lists with {1} addresses.", r.lists, r.members),
+      });
+    }
+    void refreshStatus();
+    return true;
+  } catch (e) {
+    failed("thunderbird", e, quiet);
+    return false;
+  } finally {
+    if (again.thunderbird) {
+      again.thunderbird = false;
+      void syncThunderbird(true);
+    }
+  }
+}
+
+let timer: number | undefined;
+
+/** After a save: the apps that are switched on are synced a moment later. */
+function scheduleAuto() {
+  if (!state.prefs.outlook && !state.prefs.thunderbird) return;
+  window.clearTimeout(timer);
+  timer = window.setTimeout(() => {
+    if (state.prefs.outlook) void syncOutlook(true);
+    if (state.prefs.thunderbird) void syncThunderbird(true);
+  }, DELAY);
+}
+
+let started = false;
+
+/** At start: look at what's installed, and sync once the apps that are on. */
+export function startSync() {
+  if (started) return;
+  started = true;
+  onSaved(scheduleAuto);
+  void refreshStatus().then(() => {
+    if (state.prefs.outlook && state.outlookStatus?.installed) void syncOutlook(true);
+    if (state.prefs.thunderbird) void syncThunderbird(true);
+  });
+}
