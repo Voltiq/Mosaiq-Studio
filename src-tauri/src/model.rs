@@ -34,12 +34,41 @@ pub struct Library {
     pub version: u32,
     pub contacts: Vec<Contact>,
     pub lists: Vec<MailList>,
+    /// Unsubscribed: addresses, or whole domains written "@example.com", that never go into a list.
+    pub blocked: Vec<Blocked>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Blocked {
+    pub email: String,
+    /// Milliseconds since 1970.
+    pub added: f64,
 }
 
 impl Default for Library {
     fn default() -> Self {
-        Library { version: 1, contacts: Vec::new(), lists: Vec::new() }
+        Library { version: 1, contacts: Vec::new(), lists: Vec::new(), blocked: Vec::new() }
     }
+}
+
+/// A contact group or mailing list found in a mail app, to import as a list.
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SourceGroup {
+    /// Unique within the app it came from.
+    pub id: String,
+    pub name: String,
+    /// Where it is: the folder in Outlook, the profile and address book in Thunderbird.
+    pub source: String,
+    pub members: Vec<SourceMember>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SourceMember {
+    pub name: String,
+    pub email: String,
 }
 
 /// A member with its contact looked up: what exports and mail apps get.
@@ -125,6 +154,7 @@ mod tests {
                 MailList { id: "l1".into(), name: " Team ".into(), members: vec!["a".into(), "b".into(), "gone".into()], ..Default::default() },
                 MailList { id: "l2".into(), name: "Other".into(), ..Default::default() },
             ],
+            blocked: vec![],
         }
     }
 

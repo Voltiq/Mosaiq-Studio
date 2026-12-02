@@ -3,6 +3,11 @@ import { cleanEmail, isValidEmail, parseAddresses, suggestFix } from "./address"
 import { build, columnLetter, guessFor, splitValues } from "./importer";
 import {
   addToLists,
+  block,
+  blockEntry,
+  compareLists,
+  mergeLists,
+  unblock,
   copyToList,
   createList,
   deleteContacts,
@@ -191,5 +196,58 @@ describe("import mapping", () => {
     expect(splitValues("Team ::: * myContacts ::: Board")).toEqual(["Team", "Board"]);
     expect(columnLetter(0)).toBe("A");
     expect(columnLetter(26)).toBe("AA");
+  });
+});
+
+describe("blocklist", () => {
+  it("normalises entries and rejects nonsense", () => {
+    expect(blockEntry(" Anna@X.de ")).toBe("anna@x.de");
+    expect(blockEntry("*@Spam.com")).toBe("@spam.com");
+    expect(blockEntry("@spam.com")).toBe("@spam.com");
+    expect(blockEntry("just words")).toBeNull();
+  });
+
+  it("takes blocked people out of every list and keeps them out", () => {
+    const a = createList(EMPTY, "A", "blue");
+    const b = createList(a.lib, "B", "red");
+    let lib = addToLists(b.lib, [a.id, b.id], [
+      { email: "anna@x.de", name: "Anna" },
+      { email: "ben@spam.com", name: "" },
+      { email: "carl@x.de", name: "" },
+    ]).lib;
+    const r = block(lib, ["Anna@x.de", "@spam.com", "anna@x.de"]);
+    expect(r.added).toBe(2);
+    expect(r.removed).toBe(2);
+    lib = r.lib;
+    expect(lib.contacts.map((c) => c.email)).toEqual(["carl@x.de"]);
+    const again = addToLists(lib, [a.id], [{ email: "ANNA@x.de", name: "" }, { email: "new@spam.com", name: "" }, { email: "dora@x.de", name: "" }]);
+    expect(again.added).toBe(1);
+    expect(again.blocked).toEqual(["anna@x.de", "new@spam.com"]);
+    const imported = importRows(lib, [{ email: "anna@x.de", name: "", lists: [] }], { kind: "existing", id: a.id });
+    expect(imported.blocked).toBe(1);
+    expect(addToLists(unblock(lib, ["anna@x.de"]), [a.id], [{ email: "anna@x.de", name: "" }]).added).toBe(1);
+  });
+});
+
+describe("merge and compare", () => {
+  it("merges one list into another and removes it", () => {
+    const a = createList(EMPTY, "A", "blue");
+    const b = createList(a.lib, "B", "red");
+    let lib = addToLists(b.lib, [a.id], [{ email: "x@y.de", name: "" }, { email: "z@y.de", name: "" }]).lib;
+    lib = addToLists(lib, [b.id], [{ email: "x@y.de", name: "" }]).lib;
+    const m = mergeLists(lib, a.id, b.id);
+    expect(m.added).toBe(1);
+    expect(m.lib.lists.map((l) => [l.name, l.members.length])).toEqual([["B", 2]]);
+  });
+
+  it("finds who is only in one list and who is in both", () => {
+    const a = createList(EMPTY, "A", "blue");
+    const b = createList(a.lib, "B", "red");
+    let lib = addToLists(b.lib, [a.id], [{ email: "x@y.de", name: "" }, { email: "both@y.de", name: "" }]).lib;
+    lib = addToLists(lib, [b.id], [{ email: "both@y.de", name: "" }, { email: "z@y.de", name: "" }]).lib;
+    const c = compareLists(lib, a.id, b.id);
+    expect(c.onlyA.map((x) => x.email)).toEqual(["x@y.de"]);
+    expect(c.onlyB.map((x) => x.email)).toEqual(["z@y.de"]);
+    expect(c.both.map((x) => x.email)).toEqual(["both@y.de"]);
   });
 });

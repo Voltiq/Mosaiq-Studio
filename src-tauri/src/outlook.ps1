@@ -16,10 +16,11 @@
 # accepts them.
 #
 # Input: a UTF-8 JSON file {
-#   mode: "sync" | "remove", folderName,
+#   mode: "sync" | "remove" | "read", folderName,
 #   contacts: [ { key, name, email } ],
 #   groups: [ { key, name, body, hash, members: [ { name, email } ] } ] }
-# Output: a UTF-8 JSON file with what was done, or the error.
+# Output: a UTF-8 JSON file with what was done, or the error. "read" leaves everything as it is and
+# returns every other contact group in Outlook: groups: [ { id, name, source, members: [ { name, email } ] } ].
 #
 # Plain ASCII only in this file: PowerShell reads curly quotes as string delimiters.
 
@@ -29,10 +30,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$result = [ordered]@{ ok = $true; error = $null; created = 0; updated = 0; removed = 0; unchanged = 0; parts = 0; contacts = 0; skipped = @() }
+$result = [ordered]@{ ok = $true; error = $null; created = 0; updated = 0; removed = 0; unchanged = 0; parts = 0; contacts = 0; skipped = @(); groups = @() }
 
 function Finish {
-    $json = $result | ConvertTo-Json -Compress -Depth 5
+    $json = $result | ConvertTo-Json -Compress -Depth 8
     [IO.File]::WriteAllText($OutputPath, $json, (New-Object Text.UTF8Encoding $false))
     exit 0
 }
@@ -229,6 +230,90 @@ function Write-List($g, $parts) {
     throw ('"' + $g.name + '": ' + $lastError)
 }
 
+# ----- Reading contact groups, to import them -----
+
+# A member's SMTP address: Exchange users and lists by their primary address, contacts by their e-mail.
+function Get-Smtp($entry) {
+    try {
+        switch ($entry.AddressEntryUserType) {
+            0 { $u = $entry.GetExchangeUser(); if ($u -and $u.PrimarySmtpAddress) { return $u.PrimarySmtpAddress } }
+            5 { $u = $entry.GetExchangeUser(); if ($u -and $u.PrimarySmtpAddress) { return $u.PrimarySmtpAddress } }
+            1 { $d = $entry.GetExchangeDistributionList(); if ($d -and $d.PrimarySmtpAddress) { return $d.PrimarySmtpAddress } }
+            10 { $c = $entry.GetContact(); if ($c -and $c.Email1Address) { return $c.Email1Address } }
+        }
+    } catch { }
+    return [string]$entry.Address
+}
+
+# The people in a contact group. A group inside it is opened up (three levels deep at most): a
+# personal group in Outlook's address book through its entries, and one Outlook only shows by
+# name (GetMember gives it no address) through the group of that name found in the scan.
+function Read-Members($dl, $depth, $out) {
+    for ($i = 1; $i -le $dl.MemberCount; $i++) {
+        $e = $null
+        try { $e = $dl.GetMember($i).AddressEntry } catch { }
+        if ($null -eq $e) { continue }
+        Add-Entry $e $depth $out
+    }
+}
+
+function Add-Entry($e, $depth, $out) {
+    if ($e.AddressEntryUserType -eq 11 -and $depth -lt 3) { # olOutlookDistributionListAddressEntry
+        $inner = $null
+        try { $inner = $e.Members } catch { }
+        if ($inner) {
+            foreach ($x in $inner) { Add-Entry $x ($depth + 1) $out }
+            return
+        }
+    }
+    $name = [string]$e.Name
+    $email = Get-Smtp $e
+    if ($email -notmatch '@') {
+        $nested = $script:groupsByName[$name.ToLowerInvariant()]
+        if ($nested -and $depth -lt 3) { Read-Members $nested ($depth + 1) $out }
+        return
+    }
+    # Outlook shows contacts as "Name (address)".
+    if ($name.EndsWith("($email)")) { $name = $name.Substring(0, $name.Length - $email.Length - 2).Trim() }
+    if ($name -eq $email) { $name = '' }
+    $out.Add([ordered]@{ name = $name; email = $email })
+}
+
+# Every contact group in every contacts folder of every account, except those this script writes.
+function Read-Groups {
+    $found = [System.Collections.Generic.List[object]]::new()
+    $walk = {
+        param($f, $path, $depth)
+        if ($depth -gt 8) { return }
+        $isContacts = $false
+        try { $isContacts = $f.DefaultItemType -eq 2 } catch { } # olContactItem
+        if ($isContacts) {
+            try { foreach ($dl in @($f.Items.Restrict("[MessageClass] = 'IPM.DistList'"))) { $found.Add(@($dl, $path)) } } catch { }
+        }
+        foreach ($sub in $f.Folders) { & $walk $sub "$path > $($sub.Name)" ($depth + 1) }
+    }
+    foreach ($store in $script:ns.Stores) {
+        try {
+            $root = $store.GetRootFolder()
+            foreach ($top in $root.Folders) { & $walk $top "$($store.DisplayName) > $($top.Name)" 1 }
+        } catch { }
+    }
+    $script:groupsByName = @{}
+    foreach ($pair in $found) {
+        $key = ([string]$pair[0].DLName).ToLowerInvariant()
+        if (-not $script:groupsByName.ContainsKey($key)) { $script:groupsByName[$key] = $pair[0] }
+    }
+    $groups = [System.Collections.Generic.List[object]]::new()
+    foreach ($pair in $found) {
+        $dl = $pair[0]
+        if (Get-Prop $dl 'MosaiqId') { continue }
+        $members = [System.Collections.Generic.List[object]]::new()
+        Read-Members $dl 0 $members
+        $groups.Add([ordered]@{ id = [string]$dl.EntryID; name = [string]$dl.DLName; source = $pair[1]; members = @($members) })
+    }
+    return , $groups.ToArray()
+}
+
 # Outlook turns calls away while it is busy (starting up, a dialog open): RPC_E_CALL_REJECTED.
 # This COM message filter makes every such call wait and try again, for up to a minute.
 function Register-RetryFilter {
@@ -295,6 +380,11 @@ try {
     $script:folder = $null
     foreach ($f in $contactsFolder.Folders) {
         if ($f.Name -eq $job.folderName) { $script:folder = $f; break }
+    }
+
+    if ($job.mode -eq 'read') {
+        $result.groups = Read-Groups
+        Finish
     }
 
     if ($job.mode -eq 'remove') {

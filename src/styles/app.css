@@ -1179,3 +1179,221 @@
     visibility: hidden;
   }
 }
+
+/* ----- Importing groups from Outlook and Thunderbird ----- */
+
+.group-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-150);
+  min-height: 10rem;
+  color: var(--text-subtle);
+}
+
+.group-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+}
+
+.group-tools .search-input {
+  flex: 1;
+}
+
+.group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 22rem;
+  padding: var(--space-050);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  box-shadow: var(--inset-lo);
+}
+
+.group-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-150);
+  min-height: 2.875rem;
+  padding: var(--space-075) var(--space-150);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: background var(--duration-xshort) var(--ease);
+}
+
+.group-row:hover {
+  background: var(--wash-2);
+}
+
+.group-row.is-on {
+  background: var(--accent-soft);
+}
+
+.group-row input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.group-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.group-text b,
+.group-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-text span {
+  color: var(--text-subtlest);
+  font-size: var(--font-size-small);
+}
+
+.group-count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-width: 3rem;
+  justify-content: flex-end;
+  color: var(--text-subtle);
+  font: 500 0.75rem var(--font-code);
+}
+
+/* ----- Comparing lists ----- */
+
+.compare-dialog .modal-body {
+  gap: var(--space-150);
+}
+
+.compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-150);
+}
+
+.compare-list {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-100);
+  font-weight: var(--font-weight-semibold);
+}
+
+.compare-with {
+  color: var(--text-subtle);
+}
+
+.compare-dialog .segmented {
+  align-self: flex-start;
+}
+
+.compare-people {
+  max-height: 20rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+
+.compare-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: var(--space-150);
+  padding: 0.375rem var(--space-150);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--font-size-small);
+}
+
+.compare-row:last-child {
+  border-bottom: 0;
+}
+
+/* ----- Unsubscribed ----- */
+
+.page-header .segmented svg {
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+
+.block-add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  margin: var(--space-200) var(--space-250) var(--space-075);
+  padding: var(--space-075) var(--space-075) var(--space-075) var(--space-150);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  box-shadow: var(--inset-lo);
+}
+
+.block-add:focus-within {
+  border-color: var(--accent-line);
+  box-shadow: var(--focus-ring);
+}
+
+.block-add .addbar-icon {
+  margin-top: 0;
+}
+
+.block-input {
+  flex: 1;
+  min-width: 0;
+  height: 2rem;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+.block-input::placeholder {
+  color: var(--text-subtlest);
+}
+
+.block-hint {
+  margin: 0 var(--space-250) var(--space-150);
+}
+
+.block-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+
+.block-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-150);
+  min-height: 2.5rem;
+  padding: 0 var(--space-250);
+  border-bottom: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
+}
+
+.block-kind {
+  flex: none;
+  color: var(--icon-danger);
+}
+
+.block-email {
+  flex: 1;
+  font-weight: var(--font-weight-medium);
+}
+
+.block-date {
+  color: var(--text-subtlest);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}

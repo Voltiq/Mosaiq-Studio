@@ -114,6 +114,22 @@ async fn outlook_remove(app: tauri::AppHandle) -> Result<outlook::Report, String
     .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+async fn outlook_groups(app: tauri::AppHandle) -> Result<Vec<model::SourceGroup>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<App>();
+        let _one = state.outlook.lock().map_err(|e| e.to_string())?;
+        outlook::read_groups()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn thunderbird_groups() -> Result<Vec<model::SourceGroup>, String> {
+    tauri::async_runtime::spawn_blocking(thunderbird::groups).await.map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -141,6 +157,8 @@ pub fn run() {
             outlook_status,
             outlook_sync,
             outlook_remove,
+            outlook_groups,
+            thunderbird_groups,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Mosaiq Studio");

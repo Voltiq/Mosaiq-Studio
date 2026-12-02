@@ -46,6 +46,10 @@ function sample(): Library {
       list(3, "Sports club board", "green", "Meets on the first Monday", [2, 11, 12, 7]),
       list(4, "Newsletter", "orange", "", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]),
     ],
+    blocked: [
+      { email: "no-reply@werbung-direkt.de", added: now - 5 * 86400e3 },
+      { email: "@spam-angebote.com", added: now - 2 * 86400e3 },
+    ],
   };
 }
 
@@ -73,7 +77,7 @@ export function installMockBackend() {
   } catch {
     library = sample();
   }
-  if (new URLSearchParams(location.search).has("empty")) library = { version: 1, contacts: [], lists: [] };
+  if (new URLSearchParams(location.search).has("empty")) library = { version: 1, contacts: [], lists: [], blocked: [] };
   const callbacks = new Map<number, (e: unknown) => void>();
   let nextCb = 1;
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -140,6 +144,47 @@ export function installMockBackend() {
       await wait(600);
       tbConnected = true;
       return { lists: library.lists.length, members: library.lists.reduce((n, l) => n + l.members.length, 0), profiles: profiles.length, restart: true };
+    },
+    outlook_groups: async () => {
+      await wait(1200);
+      return [
+        {
+          id: "ol-1",
+          name: "Elternbeirat",
+          source: "alex@firma.de > Kontakte",
+          members: [
+            { name: "Paula Krause", email: "paula.krause@example.de" },
+            { name: "Tim Busch", email: "tim.busch@example.de" },
+            { name: "", email: "info@werbung-direkt.de" },
+            { name: "Anna Schmidt", email: "anna.schmidt@nordwind.de" },
+          ],
+        },
+        {
+          id: "ol-2",
+          name: "Team Nordwind",
+          source: "alex@firma.de > Kontakte > Arbeit",
+          members: [
+            { name: "Jonas Becker", email: "jonas.becker@nordwind.de" },
+            { name: "Lea Wagner", email: "lea.wagner@nordwind.de" },
+          ],
+        },
+        { id: "ol-3", name: "Leere Gruppe", source: "alex@gmail.com > Kontakte", members: [] },
+      ];
+    },
+    thunderbird_groups: async () => {
+      await wait(400);
+      return [
+        {
+          id: "tb-1",
+          name: "Chor",
+          source: "Persönliches Adressbuch",
+          members: [
+            { name: "Greta Hoffmann", email: "greta.hoffmann@web.de" },
+            { name: "Uwe Lang", email: "uwe@lang.de" },
+            { name: "", email: "deals@spam-angebote.com" },
+          ],
+        },
+      ];
     },
     thunderbird_disconnect: () => {
       throw "Close Thunderbird first, then try again.";

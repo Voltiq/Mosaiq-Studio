@@ -32,6 +32,12 @@ protected your PC": choose **More info › Run anyway**.
   sheet, the header row and the columns for address, first and last name by itself; you see a preview
   before anything is imported. Import into a new list, an existing one, or **one list per value of a
   column** ("Department", "Group"…), and vCard groups or LDIF mailing lists come in as lists.
+- **Bring existing lists in**: import the contact groups you already have in Outlook (every account and
+  folder) or the mailing lists in Thunderbird's address books, and pick which ones become lists.
+- **Merge and compare**: merge one list into another, or see who is only in one of two lists, or in both,
+  and make a new list of them.
+- **Unsubscribed**: block an address or a whole domain once, and it leaves every list and is left out of
+  every future paste and import.
 - **Outlook**: each person becomes a contact and each list a contact group in a "Mosaiq Studio" contacts
   folder, which Outlook also shows as an address book. Type the list's name in *To* and Outlook fills in
   everyone. Written through the classic Outlook on Windows; on an Exchange / Microsoft 365 mailbox the

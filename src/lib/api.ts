@@ -2,7 +2,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { te } from "./i18n";
-import type { ExportFormat, ImportFile, Library, Loaded, OlReport, OlStatus, TbReport, TbStatus } from "./types";
+import type { ExportFormat, ImportFile, Library, Loaded, OlReport, OlStatus, SourceGroup, TbReport, TbStatus } from "./types";
 
 export const loadLibrary = () => invoke<Loaded>("load_library");
 export const saveLibrary = (library: Library) => invoke<void>("save_library", { library });
@@ -17,6 +17,10 @@ export const thunderbirdDisconnect = (profile: string) => invoke<void>("thunderb
 export const outlookStatus = () => invoke<OlStatus>("outlook_status");
 export const outlookSync = () => invoke<OlReport>("outlook_sync");
 export const outlookRemove = () => invoke<OlReport>("outlook_remove");
+/** Every contact group in Outlook other than Mosaiq Studio's own (starts Outlook in the background if needed). */
+export const outlookGroups = () => invoke<SourceGroup[]>("outlook_groups");
+/** Every mailing list in every Thunderbird address book other than Mosaiq Studio's own. */
+export const thunderbirdGroups = () => invoke<SourceGroup[]>("thunderbird_groups");
 
 /** An error from Rust or the browser, as a sentence in the interface's language. */
 export function errorText(e: unknown): string {

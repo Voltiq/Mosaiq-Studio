@@ -4,7 +4,7 @@
 //! The new Outlook for Windows has no object model other apps can use, so
 //! only the classic Outlook (part of Microsoft 365 / Office) is synced.
 
-use crate::model::{fnv, Resolved};
+use crate::model::{fnv, Resolved, SourceGroup};
 use serde::{Deserialize, Serialize};
 
 pub const FOLDER: &str = "Mosaiq Studio";
@@ -34,6 +34,8 @@ pub struct Report {
     /// Contacts created, changed or removed in the folder.
     pub contacts: usize,
     pub skipped: Vec<String>,
+    /// From "read": the contact groups found in Outlook.
+    pub groups: Vec<SourceGroup>,
 }
 
 #[derive(Serialize)]
@@ -190,6 +192,14 @@ pub fn sync(lists: &[Resolved]) -> Result<Report, String> {
 
 pub fn remove() -> Result<Report, String> {
     run("remove", &[])
+}
+
+/// Every contact group in Outlook (all accounts and contact folders) other than Mosaiq Studio's own, to import.
+pub fn read_groups() -> Result<Vec<SourceGroup>, String> {
+    if !status().installed {
+        return Err("Outlook (classic) isn't installed on this PC.".into());
+    }
+    run("read", &[]).map(|r| r.groups)
 }
 
 #[cfg(test)]

@@ -72,6 +72,7 @@ function normalise(lib: Library): Library {
     version: 1,
     contacts: (lib.contacts ?? []).filter((c) => c && c.id),
     lists: (lib.lists ?? []).filter((l) => l && l.id).map((l) => ({ ...l, members: [...new Set(l.members ?? [])] })),
+    blocked: (lib.blocked ?? []).filter((b) => b && b.email),
   };
 }
 

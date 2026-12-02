@@ -10,7 +10,7 @@
 import { emailKey, type Parsed } from "./address";
 import type { Contact, Library, MailList } from "./types";
 
-export const EMPTY: Library = { version: 1, contacts: [], lists: [] };
+export const EMPTY: Library = { version: 1, contacts: [], lists: [], blocked: [] };
 
 export function newId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
@@ -102,6 +102,8 @@ export interface AddResult {
   already: number;
   /** Contact ids of everyone given, new or not (to select them afterwards). */
   ids: string[];
+  /** Addresses left out because they are blocked (unsubscribed). */
+  blocked: string[];
 }
 
 /**
@@ -114,10 +116,16 @@ export function addToLists(lib: Library, listIds: string[], people: Parsed[]): A
   const renamed = new Map<string, Contact>();
   const ids: string[] = [];
   const given = new Set<string>();
+  const isBlocked = blockCheck(lib);
+  const blocked: string[] = [];
   for (const p of people) {
     const email = p.email.trim();
     if (!email) continue;
     const key = emailKey(email);
+    if (isBlocked(key)) {
+      if (!blocked.includes(key)) blocked.push(key);
+      continue;
+    }
     let c = byEmail.get(key);
     if (!c) {
       c = { id: newId(), email, name: p.name.trim() };
@@ -150,6 +158,7 @@ export function addToLists(lib: Library, listIds: string[], people: Parsed[]): A
     added,
     already,
     ids,
+    blocked,
   };
 }
 
@@ -227,6 +236,8 @@ export interface ImportResult {
   created: number;
   added: number;
   already: number;
+  /** Blocked (unsubscribed) addresses left out. */
+  blocked: number;
 }
 
 export function importRows(lib: Library, rows: ImportRow[], target: ImportTarget): ImportResult {
@@ -234,12 +245,14 @@ export function importRows(lib: Library, rows: ImportRow[], target: ImportTarget
   let created = 0;
   let added = 0;
   let already = 0;
+  const blocked = new Set<string>();
   const touched: string[] = [];
   const into = (listId: string, people: Parsed[]) => {
     const r = addToLists(next, [listId], people);
     next = r.lib;
     added += r.added;
     already += r.already;
+    r.blocked.forEach((b) => blocked.add(b));
     if (!touched.includes(listId)) touched.push(listId);
   };
   if (target.kind === "existing") {
@@ -274,10 +287,79 @@ export function importRows(lib: Library, rows: ImportRow[], target: ImportTarget
       if (list) into(list.id, g.rows);
     }
   }
-  return { lib: next, lists: touched, created, added, already };
+  return { lib: next, lists: touched, created, added, already, blocked: blocked.size };
 }
 
 /** The lists' members with their contacts, skipping ids whose contact is missing. */
 export function membersOf(lib: Library, list: MailList, contacts = contactMap(lib)): Contact[] {
   return list.members.map((id) => contacts.get(id)).filter((c): c is Contact => !!c);
+}
+
+// ----- Blocklist (unsubscribed) -----
+
+/** An entry as kept: an address in lower case, or a whole domain as "@example.com". */
+export function blockEntry(text: string): string | null {
+  const t = text.trim().toLowerCase().replace(/^mailto:/, "").replace(/^\*@/, "@");
+  if (/^@[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+$/u.test(t)) return t;
+  return t.includes("@") && !/\s/.test(t) ? t : null;
+}
+
+/** Whether an address (lower case) is blocked, by itself or by its domain. */
+export function blockCheck(lib: Library): (emailLower: string) => boolean {
+  const entries = new Set((lib.blocked ?? []).map((b) => b.email.toLowerCase()));
+  if (!entries.size) return () => false;
+  return (e) => entries.has(e) || entries.has(e.slice(e.lastIndexOf("@")));
+}
+
+/** Blocks addresses or domains: they leave every list now and are skipped from then on. */
+export function block(lib: Library, texts: string[]): { lib: Library; added: number; removed: number } {
+  const now = Date.now();
+  const have = new Set((lib.blocked ?? []).map((b) => b.email));
+  const fresh: string[] = [];
+  for (const t of texts) {
+    const e = blockEntry(t);
+    if (e && !have.has(e)) {
+      have.add(e);
+      fresh.push(e);
+    }
+  }
+  const next = { ...lib, blocked: [...(lib.blocked ?? []), ...fresh.map((email) => ({ email, added: now }))] };
+  const isBlocked = blockCheck(next);
+  const gone = lib.contacts.filter((c) => isBlocked(emailKey(c.email))).map((c) => c.id);
+  return { lib: gone.length ? deleteContacts(next, gone) : next, added: fresh.length, removed: gone.length };
+}
+
+export function unblock(lib: Library, entries: string[]): Library {
+  const gone = new Set(entries.map((e) => e.toLowerCase()));
+  return { ...lib, blocked: (lib.blocked ?? []).filter((b) => !gone.has(b.email)) };
+}
+
+// ----- Merging and comparing lists -----
+
+/** Puts everyone from `sourceId` into `targetId` and removes the source list. */
+export function mergeLists(lib: Library, sourceId: string, targetId: string): { lib: Library; added: number } {
+  const source = lib.lists.find((l) => l.id === sourceId);
+  if (!source || sourceId === targetId) return { lib, added: 0 };
+  const r = copyToList(lib, source.members, targetId);
+  return { lib: deleteLists(r.lib, [sourceId]), added: r.added };
+}
+
+export interface Comparison {
+  onlyA: Contact[];
+  onlyB: Contact[];
+  both: Contact[];
+}
+
+export function compareLists(lib: Library, aId: string, bId: string): Comparison {
+  const contacts = contactMap(lib);
+  const a = lib.lists.find((l) => l.id === aId);
+  const b = lib.lists.find((l) => l.id === bId);
+  const inA = new Set(a?.members ?? []);
+  const inB = new Set(b?.members ?? []);
+  const pick = (ids: string[]) => ids.map((id) => contacts.get(id)).filter((c): c is Contact => !!c);
+  return {
+    onlyA: pick((a?.members ?? []).filter((id) => !inB.has(id))),
+    onlyB: pick((b?.members ?? []).filter((id) => !inA.has(id))),
+    both: pick((a?.members ?? []).filter((id) => inB.has(id))),
+  };
 }

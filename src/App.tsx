@@ -15,6 +15,7 @@ import { findUpdateQuietly, installUpdate, type Update } from "./lib/updates";
 import { isEditableTarget, MOD } from "./lib/utils";
 import { AppsPage, ago } from "./components/AppsPage";
 import { ContactsPage } from "./components/ContactsPage";
+import { GroupImportDialog, type GroupSource } from "./components/GroupImportDialog";
 import { ImportDialog } from "./components/ImportDialog";
 import { ListsPage, type Requests } from "./components/ListsPage";
 import { Nav, PAGE_INFO } from "./components/Nav";
@@ -44,6 +45,7 @@ export default function App() {
   const [settings, setSettings] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [importing, setImporting] = useState<{ file: ImportFile; into: string | null } | null>(null);
+  const [groupImport, setGroupImport] = useState<GroupSource | null>(null);
   const [requests, setRequests] = useState<Requests>(NO_REQUESTS);
   const [contactSearch, setContactSearch] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -292,6 +294,7 @@ export default function App() {
                 setListId={setListId}
                 requests={requests}
                 onImport={(into) => void startImport(into)}
+                onImportFrom={setGroupImport}
               />
             ) : page === "contacts" ? (
               <ContactsPage
@@ -305,7 +308,7 @@ export default function App() {
                 }}
               />
             ) : (
-              <AppsPage showDialog={setDialog} />
+              <AppsPage showDialog={setDialog} onImportFrom={setGroupImport} />
             )}
           </div>
           <footer className="appbar">
@@ -347,6 +350,16 @@ export default function App() {
           file={importing.file}
           into={importing.into}
           onClose={() => setImporting(null)}
+          onDone={(ids) => {
+            setPage("lists");
+            if (ids[0]) setListId(ids[0]);
+          }}
+        />
+      )}
+      {groupImport && (
+        <GroupImportDialog
+          source={groupImport}
+          onClose={() => setGroupImport(null)}
           onDone={(ids) => {
             setPage("lists");
             if (ids[0]) setListId(ids[0]);

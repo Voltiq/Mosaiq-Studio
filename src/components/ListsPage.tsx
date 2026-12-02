@@ -8,7 +8,12 @@ import {
   FileSpreadsheet,
   FileUp,
   FolderInput,
+  GitCompareArrows,
   Layers,
+  Mail,
+  MailPlus,
+  Merge,
+  Ban,
   MoreHorizontal,
   Palette,
   Pencil,
@@ -31,6 +36,8 @@ import { toast } from "../lib/toast";
 import type { Contact, MailList } from "../lib/types";
 import { compareNames, cx, MOD, useRequest } from "../lib/utils";
 import { AddBar, type AddBarHandle } from "./AddBar";
+import { CompareDialog } from "./CompareDialog";
+import type { GroupSource } from "./GroupImportDialog";
 import { ConfirmDialog, ListPicker } from "./Dialogs";
 import { MemberTable } from "./MemberTable";
 import { SearchBox } from "./SearchBox";
@@ -79,6 +86,7 @@ export function ListsPage({
   setListId,
   requests,
   onImport,
+  onImportFrom,
 }: {
   prefs: Prefs;
   setPrefs: (p: Partial<Prefs>) => void;
@@ -88,6 +96,7 @@ export function ListsPage({
   setListId: (id: string | null) => void;
   requests: Requests;
   onImport: (into: string | null) => void;
+  onImportFrom: (source: GroupSource) => void;
 }) {
   const { library, loaded } = useStore();
   const [listQuery, setListQuery] = useState("");
@@ -154,10 +163,37 @@ export function ListsPage({
     setRenaming(r.id);
   }
 
+  function merge(l: MailList) {
+    showDialog(
+      <ListPicker
+        title={t("Merge “{0}” into…", l.name)}
+        lists={library.lists}
+        exclude={l.id}
+        actionLabel={t("Merge")}
+        onClose={() => showDialog(null)}
+        onPick={(target) => {
+          const to = library.lists.find((x) => x.id === target);
+          const r = L.mergeLists(library, l.id, target);
+          apply(r.lib, t("Merge lists"), {
+            title: t("“{0}” merged into “{1}”", l.name, to?.name ?? ""),
+            description: r.added === 1 ? t("1 address added") : t("{0} addresses added", r.added),
+          });
+          setListId(target);
+        }}
+      />,
+    );
+  }
+
+  function compare(l: MailList) {
+    showDialog(<CompareDialog list={l} separator={prefs.separator} onClose={() => showDialog(null)} onOpenList={setListId} />);
+  }
+
   function listMenu(l: MailList, at: { x?: number; y?: number; anchor?: HTMLElement; align?: "start" | "end" }) {
     const items: MenuItem[] = [
       { label: t("Rename"), icon: Pencil, shortcut: "F2", onSelect: () => { setListId(l.id); setRenaming(l.id); } },
       { label: t("Duplicate"), icon: CopyPlus, onSelect: () => duplicate(l) },
+      { label: t("Merge into another list…"), icon: Merge, disabled: library.lists.length < 2, onSelect: () => merge(l) },
+      { label: t("Compare with another list…"), icon: GitCompareArrows, disabled: library.lists.length < 2, onSelect: () => compare(l) },
       { label: t("Import into this list…"), icon: FileUp, onSelect: () => onImport(l.id) },
       { type: "separator" },
       { type: "heading", label: t("Colour") },
@@ -191,6 +227,9 @@ export function ListsPage({
                 </Button>
                 <Button iconBefore={FileSpreadsheet} onClick={() => onImport(null)} shortcut={`${MOD}+I`}>
                   {t("Import from Excel…")}
+                </Button>
+                <Button iconBefore={Mail} onClick={() => onImportFrom("outlook")}>
+                  {t("Contact groups from Outlook…")}
                 </Button>
               </>
             }
@@ -283,7 +322,20 @@ export function ListsPage({
           {!shownLists.length && <p className="side-none">{t("No list matches “{0}”.", listQuery)}</p>}
         </div>
         <div className="side-foot">
-          <Button iconBefore={FileUp} spacing="compact" onClick={() => onImport(null)} shortcut={`${MOD}+I`}>
+          <Button
+            iconBefore={FileUp}
+            spacing="compact"
+            onClick={(e) =>
+              openMenu({
+                anchor: e.currentTarget,
+                items: [
+                  { label: t("From a file (Excel, CSV, vCard…)"), icon: FileSpreadsheet, shortcut: `${MOD}+I`, onSelect: () => onImport(null) },
+                  { label: t("Contact groups from Outlook…"), icon: Mail, onSelect: () => onImportFrom("outlook") },
+                  { label: t("Mailing lists from Thunderbird…"), icon: MailPlus, onSelect: () => onImportFrom("thunderbird") },
+                ],
+              })
+            }
+          >
             {t("Import…")}
           </Button>
           <Button
@@ -423,10 +475,20 @@ function ListDetail({
     const r = L.addToLists(library, [list.id], people);
     const bad = people.filter((p) => !isValidEmail(p.email)).length;
     apply(r.lib, t("Add addresses"));
-    if (r.added === 0 && r.already) {
+    if (r.added === 0 && r.blocked.length && !r.already) {
+      toast({
+        kind: "warning",
+        title: r.blocked.length === 1 ? t("Unsubscribed: not added") : t("{0} unsubscribed: not added", r.blocked.length),
+        description: r.blocked.slice(0, 3).join(", ") + (r.blocked.length > 3 ? " …" : ""),
+      });
+    } else if (r.added === 0 && r.already) {
       toast({ kind: "info", title: r.already === 1 ? t("Already in the list") : t("All {0} are already in the list", r.already) });
-    } else if (people.length > 1 || r.already || bad) {
-      const parts = [r.already ? t("{0} were already there", r.already) : "", bad ? t("{0} look wrong and are marked", bad) : ""].filter(Boolean);
+    } else if (people.length > 1 || r.already || bad || r.blocked.length) {
+      const parts = [
+        r.already ? t("{0} were already there", r.already) : "",
+        bad ? t("{0} look wrong and are marked", bad) : "",
+        r.blocked.length ? t("{0} unsubscribed left out", r.blocked.length) : "",
+      ].filter(Boolean);
       toast({ kind: bad ? "warning" : "success", title: r.added === 1 ? t("1 address added") : t("{0} addresses added", r.added), description: parts.join(" · ") || undefined });
     }
   }
@@ -482,6 +544,17 @@ function ListDetail({
     );
   }
 
+  function unsubscribe(ids: string[]) {
+    const cs = members.filter((c) => ids.includes(c.id));
+    if (!cs.length) return;
+    const r = L.block(library, cs.map((c) => c.email));
+    apply(r.lib, t("Unsubscribe"), {
+      title: cs.length === 1 ? t("{0} unsubscribed", cs[0].name || cs[0].email) : t("{0} addresses unsubscribed", cs.length),
+      description: t("Taken out of every list, and left out whenever they're added or imported again."),
+    });
+    setSelected(new Set());
+  }
+
   function memberMenu(at: { x: number; y: number }, ids: string[]) {
     const cs = members.filter((c) => ids.includes(c.id));
     openMenu({
@@ -495,6 +568,7 @@ function ListDetail({
         { label: t("Move to another list…"), icon: FolderInput, onSelect: () => copyTo(ids, true) },
         { type: "separator" },
         { label: cs.length === 1 ? t("Remove from this list") : t("Remove {0} from this list", cs.length), icon: UserMinus, shortcut: "Del", danger: true, onSelect: () => remove(ids) },
+        { label: t("Unsubscribe from all lists"), icon: Ban, danger: true, onSelect: () => unsubscribe(ids) },
       ],
     });
   }

@@ -67,9 +67,10 @@ export function ImportDialog({ file, into, onClose, onDone }: { file: ImportFile
       r.created > 1 ? t("{0} new lists", r.created) : "",
       r.already ? t("{0} were already there", r.already) : "",
       built.invalid.length ? t("{0} invalid skipped", built.invalid.length) : "",
+      r.blocked ? t("{0} unsubscribed left out", r.blocked) : "",
     ].filter(Boolean);
     apply(r.lib, t("Import"), {
-      title: built.rows.length === 1 ? t("1 address imported") : t("{0} addresses imported", built.rows.length),
+      title: built.rows.length - r.blocked === 1 ? t("1 address imported") : t("{0} addresses imported", built.rows.length - r.blocked),
       description: parts.join(" · ") || undefined,
     });
     onClose();

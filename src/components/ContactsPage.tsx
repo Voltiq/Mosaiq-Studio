@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ClipboardCopy, Contact as ContactIcon, ListPlus, Send, Trash2, X } from "lucide-react";
+import { Ban, ClipboardCopy, Contact as ContactIcon, ListPlus, Send, Trash2, X } from "lucide-react";
 import { isValidEmail } from "../lib/address";
 import { copyAddresses, writeEmail } from "../lib/actions";
 import { nextColor } from "../lib/colors";
@@ -10,6 +10,7 @@ import type { Prefs } from "../lib/settings";
 import { useStore } from "../lib/store";
 import { toast } from "../lib/toast";
 import { MOD, cx, useRequest } from "../lib/utils";
+import { BlocklistPanel } from "./Blocklist";
 import { ConfirmDialog, ListPicker } from "./Dialogs";
 import { MemberTable } from "./MemberTable";
 import { SearchBox } from "./SearchBox";
@@ -36,6 +37,7 @@ export function ContactsPage({
   const [onlyInvalid, setOnlyInvalid] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [focusTable, setFocusTable] = useState(0);
+  const [view, setView] = useState<"contacts" | "blocked">("contacts");
   const search = useRef<HTMLInputElement>(null);
 
   useRequest(searchRequest, () => search.current?.focus());
@@ -113,6 +115,17 @@ export function ContactsPage({
     );
   }
 
+  function unsubscribe(ids: string[]) {
+    const cs = library.contacts.filter((c) => ids.includes(c.id));
+    if (!cs.length) return;
+    const r = L.block(library, cs.map((c) => c.email));
+    apply(r.lib, t("Unsubscribe"), {
+      title: cs.length === 1 ? t("{0} unsubscribed", cs[0].name || cs[0].email) : t("{0} addresses unsubscribed", cs.length),
+      description: t("Taken out of every list, and left out whenever they're added or imported again."),
+    });
+    setSelected(new Set());
+  }
+
   function edit(id: string, patch: { name?: string; email?: string }) {
     const r = L.editContact(library, id, patch);
     apply(r.lib, t("Edit address"));
@@ -123,11 +136,29 @@ export function ContactsPage({
     <div className="page contacts-page">
       <div className="page-header">
         <h1 className="page-title">{t("All contacts")}</h1>
-        <span className="lozenge">{library.contacts.length === 1 ? t("1 address") : t("{0} addresses", library.contacts.length)}</span>
+        <div className="segmented" role="radiogroup" aria-label={t("Show")}>
+          <button type="button" role="radio" aria-checked={view === "contacts"} className={cx("segment", view === "contacts" && "is-selected")} onClick={() => setView("contacts")}>
+            {library.contacts.length === 1 ? t("1 address") : t("{0} addresses", library.contacts.length)}
+          </button>
+          <button type="button" role="radio" aria-checked={view === "blocked"} className={cx("segment", view === "blocked" && "is-selected")} onClick={() => setView("blocked")}>
+            <Ban size={14} aria-hidden="true" />
+            {t("Unsubscribed ({0})", library.blocked.length)}
+          </button>
+        </div>
         <div className="page-actions">
-          <SearchBox ref={search} value={query} onChange={setQuery} placeholder={t("Search names, addresses and lists")} hint={`${MOD}+F`} onDown={() => setFocusTable((n) => n + 1)} />
+          <SearchBox
+            ref={search}
+            value={query}
+            onChange={setQuery}
+            placeholder={view === "blocked" ? t("Search the unsubscribed") : t("Search names, addresses and lists")}
+            hint={`${MOD}+F`}
+            onDown={() => setFocusTable((n) => n + 1)}
+          />
         </div>
       </div>
+      {view === "blocked" ? (
+        <BlocklistPanel query={query} />
+      ) : (
       <section className="panel contacts-panel">
         <div className={cx("ld-toolbar", selected.size > 0 && "has-selection")}>
           {selected.size > 0 ? (
@@ -145,6 +176,9 @@ export function ContactsPage({
               </Button>
               <Button spacing="compact" appearance="danger" iconBefore={Trash2} onClick={() => removeEverywhere([...selected])}>
                 {t("Remove everywhere")}
+              </Button>
+              <Button spacing="compact" appearance="danger" iconBefore={Ban} onClick={() => unsubscribe([...selected])}>
+                {t("Unsubscribe")}
               </Button>
             </div>
           ) : (
@@ -185,6 +219,7 @@ export function ContactsPage({
                 ...(lists.length ? [{ type: "separator" as const }, { type: "heading" as const, label: t("Open list") }, ...lists.map((l) => ({ label: l.name, onSelect: () => onOpenList(l.id) }))] : []),
                 { type: "separator" },
                 { label: t("Remove from every list"), icon: Trash2, danger: true, shortcut: "Del", onSelect: () => removeEverywhere(ids) },
+                { label: t("Unsubscribe from all lists"), icon: Ban, danger: true, onSelect: () => unsubscribe(ids) },
               ],
             });
           }}
@@ -195,6 +230,7 @@ export function ContactsPage({
           }
         />
       </section>
+      )}
     </div>
   );
 }

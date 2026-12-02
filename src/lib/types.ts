@@ -23,6 +23,23 @@ export interface Library {
   version: number;
   contacts: Contact[];
   lists: MailList[];
+  /** Unsubscribed: addresses, or whole domains as "@example.com", that never go into a list. */
+  blocked: Blocked[];
+}
+
+export interface Blocked {
+  email: string;
+  /** Milliseconds since 1970. */
+  added: number;
+}
+
+/** A contact group or mailing list found in Outlook or Thunderbird, to import. */
+export interface SourceGroup {
+  id: string;
+  name: string;
+  /** Where it is: the account and folder, or the profile and address book. */
+  source: string;
+  members: { name: string; email: string }[];
 }
 
 export interface Loaded {

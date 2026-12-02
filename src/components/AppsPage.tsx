@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { CircleCheck, Download, FolderOpen, Mail, MailPlus, RefreshCw, Share2, Trash2, TriangleAlert } from "lucide-react";
+import { CircleCheck, Download, FileUp, FolderOpen, Mail, MailPlus, RefreshCw, Share2, Trash2, TriangleAlert } from "lucide-react";
 import { exportTo, FORMATS } from "../lib/actions";
 import * as api from "../lib/api";
 import { locale, t } from "../lib/i18n";
@@ -9,6 +9,7 @@ import { toast } from "../lib/toast";
 import type { ExportFormat } from "../lib/types";
 import { cx } from "../lib/utils";
 import { ConfirmDialog } from "./Dialogs";
+import type { GroupSource } from "./GroupImportDialog";
 import { Toggle } from "./SettingsDialog";
 import { Button } from "./ui/Button";
 import { Lozenge, SectionMessage, Spinner } from "./ui/Feedback";
@@ -62,7 +63,7 @@ const GUIDES: { app: () => string; format: ExportFormat; how: () => string }[] =
   { app: () => t("Excel"), format: "xlsx", how: () => t("One sheet per list, with name and address.") },
 ];
 
-export function AppsPage({ showDialog }: { showDialog: (d: ReactNode) => void }) {
+export function AppsPage({ showDialog, onImportFrom }: { showDialog: (d: ReactNode) => void; onImportFrom: (source: GroupSource) => void }) {
   const sync = useSync();
   const { library } = useStore();
   const [checking, setChecking] = useState(false);
@@ -214,6 +215,9 @@ export function AppsPage({ showDialog }: { showDialog: (d: ReactNode) => void })
               <Button iconBefore={RefreshCw} loading={sync.outlook.busy} disabled={!ol?.installed || !total} onClick={() => void syncOutlook()}>
                 {t("Sync now")}
               </Button>
+              <Button iconBefore={FileUp} disabled={!ol?.installed} onClick={() => onImportFrom("outlook")}>
+                {t("Import contact groups…")}
+              </Button>
               <Button appearance="subtle" iconBefore={Trash2} disabled={!ol?.installed || sync.outlook.busy} onClick={removeOutlook}>
                 {t("Remove from Outlook")}
               </Button>
@@ -278,6 +282,9 @@ export function AppsPage({ showDialog }: { showDialog: (d: ReactNode) => void })
             <div className="app-actions">
               <Button iconBefore={RefreshCw} loading={sync.thunderbird.busy} disabled={!tb?.installed || !prefs.profiles.length || !total} onClick={() => void syncThunderbird()}>
                 {t("Sync now")}
+              </Button>
+              <Button iconBefore={FileUp} disabled={!tb?.installed} onClick={() => onImportFrom("thunderbird")}>
+                {t("Import mailing lists…")}
               </Button>
               {tb?.profiles.some((p) => p.connected) && tb.running && (
                 <span className="app-hint">{t("To remove the address book, close Thunderbird first.")}</span>

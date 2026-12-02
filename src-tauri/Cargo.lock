@@ -2285,7 +2285,7 @@ dependencies = [
 
 [[package]]
 name = "mosaiq-studio"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "calamine",
  "csv",

@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0 — 2026-12-02
+
+Bring the lists you already have, and keep them tidy.
+
+### Added
+- **Import contact groups from Outlook**: every contact group in every account and contacts folder, with
+  where it is and how many people it has. Tick the ones you want; each becomes a list, or joins your list of
+  the same name. Exchange colleagues come in with their e-mail address, and a group inside a group is opened
+  up. Import… › Contact groups from Outlook, or on the Mail apps page.
+- **Import mailing lists from Thunderbird**: the same for every address book in every profile. Thunderbird
+  can stay open; nothing is changed there.
+- **Merge** a list into another (list menu › Merge into another list…).
+- **Compare** two lists (list menu › Compare with another list…): who is only in one, only in the other, or
+  in both, with one click to make a new list of them, copy the addresses, or take the shared ones out.
+- **Unsubscribed**: when someone asks to be taken off, choose *Unsubscribe from all lists* in their menu, or
+  add addresses and whole domains (@example.com) under All contacts › Unsubscribed. They leave every list
+  and are left out whenever they are typed, pasted or imported again, with a note saying so.
+
 ## 1.0.4 — 2026-12-02
 
 Outlook follows your lists more quickly and more closely.

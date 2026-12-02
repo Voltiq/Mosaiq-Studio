@@ -67,10 +67,11 @@ and 9 ms per keystroke in the add field; pasting 10,000 addresses at once parses
 - [x] Installer (NSIS), GitHub release with automatic updates
 
 ## v1.1 — Bring existing lists in
-- [ ] Import contact groups from Outlook (any folder, any account)
-- [ ] Import mailing lists from Thunderbird address books
-- [ ] Merge two lists; find people who are in list A but not in list B
-- [ ] Blocklist: addresses that never go into any list (unsubscribed)
+- [x] Import contact groups from Outlook (every account and contacts folder; Exchange users by their SMTP
+      address, groups inside groups opened up)
+- [x] Import mailing lists from Thunderbird address books (every profile and book, read from a copy)
+- [x] Merge two lists; compare two lists: only in A, only in B, in both, as a new list
+- [x] Blocklist: addresses or whole domains (@example.com) that never go into any list (unsubscribed)
 
 ## v1.2 — More control in Outlook
 - [ ] Option to put the contact groups in the main Contacts folder, so the new Outlook also lists them under
