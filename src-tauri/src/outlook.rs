@@ -126,7 +126,8 @@ fn run(mode: &str, lists: &[Resolved]) -> Result<Report, String> {
         return Err(e.to_string());
     }
     let ran = std::process::Command::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
+        // -Sta: COM's message filter, which retries calls Outlook turns away while busy, needs a single-threaded apartment.
+        .args(["-NoProfile", "-NonInteractive", "-Sta", "-ExecutionPolicy", "Bypass", "-File"])
         .arg(&script)
         .arg("-InputPath")
         .arg(&input)

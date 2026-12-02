@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.2 — 2026-12-02
+
+Outlook keeps up with every change.
+
+### Fixed
+- **Changing a list** that was already in Outlook failed with "Object reference not set to an instance of an
+  object". Outlook now gets a fresh contact group for the list, and the old one is only removed once the new
+  one is complete, so a failed sync never leaves a list half written.
+- **"Call was rejected by callee"** when Outlook was busy (still starting, or showing a dialog): Mosaiq
+  Studio now waits and tries again for up to a minute instead of giving up.
+- Groups replaced or removed by a sync no longer pile up in Outlook's Deleted Items.
+
 ## 1.0.1 — 2026-12-02
 
 Outlook sync works.

@@ -63,10 +63,27 @@ function New-Recipients($members) {
     return $mail
 }
 
-function Write-Part($dl, $name, $body, $key, $hash, $index, $count, $members) {
-    $mail = New-Recipients $members
+# A contact group this script made, gone for good: deleted (to Deleted Items), then found
+# there by its MosaiqId and deleted again, so updating a list leaves no copies behind.
+# Only contact groups carrying that id are touched. (Groups are replaced rather than emptied
+# because RemoveMember fails for addresses typed into a group; and Move can't be used to
+# reach the deleted copy, as on Exchange mailboxes it hands back an empty draft instead.)
+function Remove-ForGood($item, $key) {
+    try { $item.Delete() } catch { return }
     try {
-        while ($dl.MemberCount -gt 0) { $dl.RemoveMember($dl.GetMember(1)) }
+        $filter = '@SQL="http://schemas.microsoft.com/mapi/string/{00020329-0000-0000-C000-000000000046}/MosaiqId/0x0000001F" = ''' + ($key -replace "'", "''") + ''''
+        foreach ($it in @($script:deletedItems.Items.Restrict($filter))) {
+            if ($it.MessageClass -eq 'IPM.DistList') { $it.Delete() }
+        }
+    } catch { }
+}
+
+# A new contact group with these members, saved; throws (leaving nothing behind) if Outlook won't take them all.
+function New-Part($name, $body, $key, $hash, $index, $count, $members) {
+    $mail = New-Recipients $members
+    $dl = $null
+    try {
+        $dl = $script:folder.Items.Add('IPM.DistList')
         $dl.DLName = $name
         $dl.Body = $body
         Set-Prop $dl 'MosaiqId' $key
@@ -77,12 +94,18 @@ function Write-Part($dl, $name, $body, $key, $hash, $index, $count, $members) {
         if ($want -gt 0) { $dl.AddMembers($mail.Recipients) }
         $dl.Save()
         if ($dl.MemberCount -lt $want) { throw "Outlook kept only $($dl.MemberCount) of $want addresses" }
+        return $dl
+    } catch {
+        if ($dl) { Remove-ForGood $dl $key }
+        throw
     } finally {
         $mail.Close(1) # olDiscard
     }
 }
 
-function Write-List($g, $parts) {
+# Writes a list as one contact group, or in parts if it is too large for one. The old
+# groups of the list are only removed once the new ones are complete.
+function Write-List($g, $old) {
     $total = @($g.members).Count
     $sizes = @($total, 500, 250, 100, 50) | Where-Object { $_ -gt 0 -and $_ -le [math]::Max($total, 1) } | Sort-Object -Descending -Unique
     if (-not $sizes) { $sizes = @(1) }
@@ -94,36 +117,79 @@ function Write-List($g, $parts) {
         } else {
             for ($i = 0; $i -lt $total; $i += $size) { $chunks.Add(@($g.members[$i..([math]::Min($i + $size, $total) - 1)])) }
         }
+        $made = [System.Collections.Generic.List[object]]::new()
         try {
             for ($i = 0; $i -lt $chunks.Count; $i++) {
-                if ($i -lt $parts.Count) {
-                    $dl = $parts[$i]
-                } else {
-                    $dl = $script:folder.Items.Add('IPM.DistList')
-                    $parts.Add($dl)
-                }
                 $name = if ($chunks.Count -eq 1) { $g.name } else { "$($g.name) ($($i + 1)/$($chunks.Count))" }
-                Write-Part $dl $name $g.body $g.key $g.hash ($i + 1) $chunks.Count $chunks[$i]
+                $made.Add((New-Part $name $g.body $g.key $g.hash ($i + 1) $chunks.Count $chunks[$i]))
             }
-            # Parts no longer needed.
-            for ($i = $parts.Count - 1; $i -ge $chunks.Count; $i--) {
-                $parts[$i].Delete()
-                $parts.RemoveAt($i)
-            }
+            foreach ($p in $old) { Remove-ForGood $p $g.key }
             $script:result.parts += $chunks.Count
             return
         } catch {
             $lastError = $_.Exception.Message
+            foreach ($p in $made) { Remove-ForGood $p $g.key }
         }
     }
     # Plain ASCII only in this script: PowerShell reads curly quotes as string delimiters.
     throw ('"' + $g.name + '": ' + $lastError)
 }
 
+# Outlook turns calls away while it is busy (starting up, a dialog open): RPC_E_CALL_REJECTED.
+# This COM message filter makes every such call wait and try again, for up to a minute.
+function Register-RetryFilter {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+[ComImport, Guid("00000016-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IMosaiqMessageFilter {
+    [PreserveSig] int HandleInComingCall(int callType, IntPtr caller, int tickCount, IntPtr interfaceInfo);
+    [PreserveSig] int RetryRejectedCall(IntPtr callee, int tickCount, int rejectType);
+    [PreserveSig] int MessagePending(IntPtr callee, int tickCount, int pendingType);
+}
+
+public class MosaiqRetryFilter : IMosaiqMessageFilter {
+    [DllImport("ole32.dll")]
+    static extern int CoRegisterMessageFilter(IMosaiqMessageFilter newFilter, out IMosaiqMessageFilter oldFilter);
+
+    public static void Register() {
+        IMosaiqMessageFilter old;
+        CoRegisterMessageFilter(new MosaiqRetryFilter(), out old);
+    }
+
+    public int HandleInComingCall(int callType, IntPtr caller, int tickCount, IntPtr interfaceInfo) { return 0; }
+
+    // 1 = rejected, 2 = retry later: wait 250 ms and try again, for up to 60 s.
+    public int RetryRejectedCall(IntPtr callee, int tickCount, int rejectType) {
+        return (rejectType == 1 || rejectType == 2) && tickCount < 60000 ? 250 : -1;
+    }
+
+    public int MessagePending(IntPtr callee, int tickCount, int pendingType) { return 2; }
+}
+'@
+    [MosaiqRetryFilter]::Register()
+}
+
+# Starting Outlook can be turned away too while it is still loading: a few tries, two seconds apart.
+function Start-Outlook {
+    $lastError = $null
+    for ($try = 1; $try -le 8; $try++) {
+        try {
+            return New-Object -ComObject Outlook.Application
+        } catch {
+            $lastError = $_.Exception.Message
+            Start-Sleep -Seconds 2
+        }
+    }
+    throw $lastError
+}
+
 try {
     $job = [IO.File]::ReadAllText($InputPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+    try { Register-RetryFilter } catch { }
     try {
-        $script:ol = New-Object -ComObject Outlook.Application
+        $script:ol = Start-Outlook
     } catch {
         $result.ok = $false
         $result.error = "Outlook couldn't be started: $($_.Exception.Message)"
@@ -131,6 +197,7 @@ try {
     }
     $ns = $ol.GetNamespace('MAPI')
     $contacts = $ns.GetDefaultFolder(10) # olFolderContacts
+    $script:deletedItems = $ns.GetDefaultFolder(3) # olFolderDeletedItems
     $script:folder = $null
     foreach ($f in $contacts.Folders) {
         if ($f.Name -eq $job.folderName) { $script:folder = $f; break }
@@ -188,7 +255,7 @@ try {
 
     foreach ($key in @($existing.Keys)) {
         if ($wanted.ContainsKey($key)) { continue }
-        foreach ($p in $existing[$key]) { $p.Delete() }
+        foreach ($p in $existing[$key]) { Remove-ForGood $p $key }
         $result.removed++
     }
     Finish
