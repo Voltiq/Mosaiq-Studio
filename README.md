@@ -32,10 +32,12 @@ protected your PC": choose **More info › Run anyway**.
   sheet, the header row and the columns for address, first and last name by itself; you see a preview
   before anything is imported. Import into a new list, an existing one, or **one list per value of a
   column** ("Department", "Group"…), and vCard groups or LDIF mailing lists come in as lists.
-- **Outlook (classic, Windows)**: each list becomes a contact group in a "Mosaiq Studio" contacts folder,
-  which Outlook also shows as an address book. Type the list's name in *To* and Outlook fills in everyone.
-  Only that folder is ever touched; only lists that changed are written again; lists too large for one
-  contact group are split into parts.
+- **Outlook**: each person becomes a contact and each list a contact group in a "Mosaiq Studio" contacts
+  folder, which Outlook also shows as an address book. Type the list's name in *To* and Outlook fills in
+  everyone. Written through the classic Outlook on Windows; on an Exchange / Microsoft 365 mailbox the
+  groups and people also appear in the new Outlook and Outlook on the web. Only that folder is ever
+  touched; groups are updated in place, only lists that changed are written again, and lists too large
+  for one contact group are split into parts.
 - **Thunderbird**: a "Mosaiq Studio" address book with one mailing list per list, in the profiles you
   choose. It is read-only in Thunderbird, so your lists are only edited in one place.
 - **Kept up to date by themselves**: switch an app on under **Mail apps**, and every change is synced a few
@@ -56,7 +58,10 @@ against this repository's releases.
 - **Outlook**: through Outlook's own object model (the way add-ins work), from a small PowerShell script
   that ships inside the app. Outlook doesn't have to be open. Depending on your antivirus, Outlook may ask
   once whether another program may access it: choose *Allow*. The **new Outlook for Windows** offers no such
-  interface to other apps; use the classic Outlook, or the CSV export.
+  interface to other apps, but with an Exchange or Microsoft 365 mailbox it shows what the classic Outlook
+  wrote: the people under *People › Mosaiq Studio*, and the lists when you type their name in *To*. (It lists
+  only contact lists from the main Contacts folder under *Your contact lists*.) Without the classic Outlook,
+  use the CSV export.
 - **Thunderbird**: its address books are SQLite files in the profile folder. Mosaiq Studio writes its own
   file, `mosaiq-studio.sqlite`, and registers it in the profile's `user.js`. Thunderbird keeps address books
   in memory, so changes made while it's open show after its next start. **Remove** under Mail apps takes

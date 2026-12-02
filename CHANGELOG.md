@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.3 — 2026-12-02
+
+Your lists in the new Outlook, too.
+
+### Added
+- **Everyone in your lists is now a contact** in the "Mosaiq Studio" contacts folder. In the new Outlook
+  and Outlook on the web they appear under People › Mosaiq Studio, and the contact groups point at them.
+
+### Fixed
+- **Empty and repeated groups in the new Outlook**: every change used to replace a list's contact group
+  with a new one, and the new Outlook kept suggesting the old copies for hours, each opening as an empty
+  contact list. Groups are now changed where they are, so each list is one group that keeps its members.
+  The old empty suggestions disappear once Exchange's search catches up.
+- Outlook's member count isn't refreshed until a group is opened again; removing members no longer relies
+  on it.
+
 ## 1.0.2 — 2026-12-02
 
 Outlook keeps up with every change.

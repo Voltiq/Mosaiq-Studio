@@ -321,8 +321,10 @@ export const de: Record<string, string> = {
   "Classic Outlook isn't installed": "Das klassische Outlook ist nicht installiert",
   "Looking…": "Wird gesucht …",
   "Keep Outlook up to date": "Outlook aktuell halten",
-  "Each list becomes a contact group in the contacts folder “Mosaiq Studio”, which Outlook also shows as an address book. Only that folder is ever changed.":
-    "Jede Liste wird eine Kontaktgruppe im Kontaktordner „Mosaiq Studio“, den Outlook auch als Adressbuch zeigt. Nur dieser Ordner wird je verändert.",
+  "Each person in your lists becomes a contact, and each list a contact group, in the contacts folder “Mosaiq Studio”, which Outlook also shows as an address book. Only that folder is ever changed.":
+    "Jede Person aus Ihren Listen wird ein Kontakt und jede Liste eine Kontaktgruppe im Kontaktordner „Mosaiq Studio“, den Outlook auch als Adressbuch zeigt. Nur dieser Ordner wird je verändert.",
+  "The new Outlook shows the lists when you type their name in To, and the people under People › Mosaiq Studio; it lists only contact lists from your main Contacts folder under “Your contact lists”.":
+    "Das neue Outlook zeigt die Listen, wenn Sie ihren Namen bei „An“ eingeben, und die Personen unter Personen › Mosaiq Studio; unter „Ihre Kontaktlisten“ zeigt es nur Kontaktlisten aus Ihrem Hauptordner „Kontakte“.",
   "Where": "Wo",
   "People › Contacts › Mosaiq Studio": "Personen › Kontakte › Mosaiq Studio",
   "Version": "Version",

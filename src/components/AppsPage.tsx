@@ -168,7 +168,7 @@ export function AppsPage({ showDialog }: { showDialog: (d: ReactNode) => void })
               <Toggle label={t("Keep Outlook up to date")} checked={prefs.outlook && !!ol?.installed} onChange={outlookOn} disabled={!ol?.installed} />
             </header>
             <p className="app-text">
-              {t("Each list becomes a contact group in the contacts folder “Mosaiq Studio”, which Outlook also shows as an address book. Only that folder is ever changed.")}
+              {t("Each person in your lists becomes a contact, and each list a contact group, in the contacts folder “Mosaiq Studio”, which Outlook also shows as an address book. Only that folder is ever changed.")}
             </p>
             <dl className="facts">
               <div className="fact">
@@ -194,6 +194,11 @@ export function AppsPage({ showDialog }: { showDialog: (d: ReactNode) => void })
               <SectionMessage appearance="information" title={ol.newOutlook ? t("The new Outlook can't be synced") : undefined}>
                 {t("Other apps can't add contact groups to the new Outlook for Windows. Use the classic Outlook (Microsoft 365 / Office), or export a CSV file for the new Outlook below.")}
               </SectionMessage>
+            )}
+            {ol?.installed && (
+              <p className="app-hint">
+                {t("The new Outlook shows the lists when you type their name in To, and the people under People › Mosaiq Studio; it lists only contact lists from your main Contacts folder under “Your contact lists”.")}
+              </p>
             )}
             {ol?.installed && (
               <p className="app-hint">

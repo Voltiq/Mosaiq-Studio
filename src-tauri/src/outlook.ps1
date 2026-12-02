@@ -1,14 +1,27 @@
 # Mosaiq Studio to Outlook (classic, Windows), through Outlook's own object model.
 #
-# Every list becomes a contact group in the contacts folder "Mosaiq Studio",
-# which Outlook shows as an address book. Groups carry the list's id and a
-# hash of its contents, so only changed lists are written again, and groups
-# of lists that no longer exist are deleted. Nothing outside that folder is
-# touched. A list too large for one contact group is split into parts
-# ("Name (1/3)"), trying smaller parts until Outlook accepts them.
+# Everything lives in the contacts folder "Mosaiq Studio", which Outlook shows
+# as an address book; nothing outside it is touched:
 #
-# Input: a UTF-8 JSON file { mode: "sync" | "remove", folderName, groups: [ { key, name, body, hash, members: [ { name, email } ] } ] }
+# - one contact per person in any list (so the new Outlook and Outlook on the
+#   web list them under People), and
+# - one contact group per list, whose members point at those contacts.
+#
+# Contacts and groups carry their id from Mosaiq Studio (MosaiqContact,
+# MosaiqId) and are updated where they are, never replaced: a replaced group
+# stays in Exchange's search for hours, and the new Outlook keeps suggesting
+# it, opening as an empty contact list. Groups also carry a hash of their
+# contents, so unchanged lists are skipped. A list too large for one contact
+# group is split into parts ("Name (1/3)"), trying smaller parts until Outlook
+# accepts them.
+#
+# Input: a UTF-8 JSON file {
+#   mode: "sync" | "remove", folderName,
+#   contacts: [ { key, name, email } ],
+#   groups: [ { key, name, body, hash, members: [ { name, email } ] } ] }
 # Output: a UTF-8 JSON file with what was done, or the error.
+#
+# Plain ASCII only in this file: PowerShell reads curly quotes as string delimiters.
 
 param(
     [Parameter(Mandatory = $true)][string]$InputPath,
@@ -16,7 +29,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$result = [ordered]@{ ok = $true; error = $null; created = 0; updated = 0; removed = 0; unchanged = 0; parts = 0; skipped = @() }
+$result = [ordered]@{ ok = $true; error = $null; created = 0; updated = 0; removed = 0; unchanged = 0; parts = 0; contacts = 0; skipped = @() }
 
 function Finish {
     $json = $result | ConvertTo-Json -Compress -Depth 5
@@ -36,54 +49,115 @@ function Set-Prop($item, $name, $value) {
     $p.Value = [string]$value
 }
 
-# Recipients for the members, resolved; addresses Outlook can't resolve are left out and reported.
+# An item this script made, gone for good: deleted (to Deleted Items), then found there by
+# its id and deleted again, so nothing piles up. Only items of `$class` carrying `$prop` =
+# `$key` are touched. (Move can't be used to reach the deleted copy: on Exchange mailboxes it
+# hands back an empty draft instead.)
+function Remove-ForGood($item, $prop, $key, $class) {
+    try { $item.Delete() } catch { return }
+    try {
+        $filter = '@SQL="http://schemas.microsoft.com/mapi/string/{00020329-0000-0000-C000-000000000046}/' + $prop + '/0x0000001F" = ''' + ($key -replace "'", "''") + ''''
+        foreach ($it in @($script:deletedItems.Items.Restrict($filter))) {
+            if ($it.MessageClass -eq $class) { $it.Delete() }
+        }
+    } catch { }
+}
+
+function Remove-Group($item, $key) { Remove-ForGood $item 'MosaiqId' $key 'IPM.DistList' }
+
+# ----- Contacts -----
+
+function Set-Contact($c, $name, $email) {
+    $display = if ($name) { "$name ($email)" } else { $email }
+    $changed = $false
+    if ($c.FullName -ne $name) { $c.FullName = $name; $changed = $true }
+    if (-not $name -and $c.FileAs -ne $email) { $c.FileAs = $email; $changed = $true }
+    if ($c.Email1Address -ne $email) { $c.Email1Address = $email; $changed = $true }
+    if ($c.Email1AddressType -ne 'SMTP') { $c.Email1AddressType = 'SMTP'; $changed = $true }
+    if ($c.Email1DisplayName -ne $display) { $c.Email1DisplayName = $display; $changed = $true }
+    return $changed
+}
+
+# Makes the folder's contacts match the people in the lists. Returns our contacts no list holds any more,
+# to be removed after the groups no longer point at them.
+function Sync-Contacts($wanted, $have) {
+    $keep = @{}
+    foreach ($w in $wanted) {
+        $keep[$w.key] = $true
+        $c = $have[$w.key]
+        $isNew = $null -eq $c
+        if ($isNew) {
+            $c = $script:folder.Items.Add('IPM.Contact')
+            Set-Prop $c 'MosaiqContact' $w.key
+        }
+        if ((Set-Contact $c $w.name $w.email) -or $isNew) {
+            $c.Save()
+            $script:result.contacts++
+        }
+    }
+    $gone = @()
+    foreach ($key in @($have.Keys)) {
+        if (-not $keep.ContainsKey($key)) { $gone += , @($key, $have[$key]) }
+    }
+    return , $gone
+}
+
+# The folder's address book entries for our contacts, by address (lower case): group members point at these.
+function Get-Entries {
+    $map = @{}
+    $list = $null
+    foreach ($a in $script:ns.AddressLists) {
+        try {
+            $f = $a.GetContactsFolder()
+            if ($f -and $f.EntryID -eq $script:folder.EntryID) { $list = $a; break }
+        } catch { }
+    }
+    if (-not $list) { return $map }
+    foreach ($e in $list.AddressEntries) {
+        if ($e.AddressEntryUserType -eq 10 -and $e.Address) { $map[$e.Address.ToLowerInvariant()] = $e } # olOutlookContactAddressEntry
+    }
+    return $map
+}
+
+# ----- Groups -----
+
+# Recipients for the members: bound to the person's contact where there is one, otherwise the address
+# itself. Addresses Outlook can't take are left out and reported.
 function New-Recipients($members) {
     $mail = $script:ol.CreateItem(0) # olMailItem, never saved
     foreach ($m in $members) {
-        if ($m.name) {
-            $text = '"' + ($m.name -replace '"', "'") + '" <' + $m.email + '>'
-        } else {
-            $text = $m.email
+        $entry = $script:entries[$m.email.ToLowerInvariant()]
+        if ($entry) {
+            $r = $mail.Recipients.Add($m.email)
+            $r.AddressEntry = $entry
+            continue
         }
-        [void]$mail.Recipients.Add($text)
-    }
-    if ($mail.Recipients.Count -gt 0 -and -not $mail.Recipients.ResolveAll()) {
-        for ($i = $mail.Recipients.Count; $i -ge 1; $i--) {
-            $r = $mail.Recipients.Item($i)
-            if ($r.Resolved) { continue }
-            $address = $members[$i - 1].email
+        $r = $mail.Recipients.Add($m.email)
+        if (-not $r.Resolve()) {
             $r.Delete()
-            $plain = $mail.Recipients.Add($address)
-            if (-not $plain.Resolve()) {
-                $plain.Delete()
-                $script:result.skipped += $address
-            }
+            $script:result.skipped += $m.email
         }
     }
     return $mail
 }
 
-# A contact group this script made, gone for good: deleted (to Deleted Items), then found
-# there by its MosaiqId and deleted again, so updating a list leaves no copies behind.
-# Only contact groups carrying that id are touched. (Groups are replaced rather than emptied
-# because RemoveMember fails for addresses typed into a group; and Move can't be used to
-# reach the deleted copy, as on Exchange mailboxes it hands back an empty draft instead.)
-function Remove-ForGood($item, $key) {
-    try { $item.Delete() } catch { return }
-    try {
-        $filter = '@SQL="http://schemas.microsoft.com/mapi/string/{00020329-0000-0000-C000-000000000046}/MosaiqId/0x0000001F" = ''' + ($key -replace "'", "''") + ''''
-        foreach ($it in @($script:deletedItems.Items.Restrict($filter))) {
-            if ($it.MessageClass -eq 'IPM.DistList') { $it.Delete() }
-        }
-    } catch { }
+# Empties a group in place (saved together with the new members). The members are collected first:
+# MemberCount and GetMember keep showing the old members until the group is saved and opened again,
+# so removing "member 1 until none are left" never ends.
+function Clear-Members($dl) {
+    $old = @()
+    for ($i = 1; $i -le $dl.MemberCount; $i++) {
+        $m = $dl.GetMember($i)
+        if ($m) { $old += $m }
+    }
+    foreach ($m in $old) { $dl.RemoveMember($m) }
 }
 
-# A new contact group with these members, saved; throws (leaving nothing behind) if Outlook won't take them all.
-function New-Part($name, $body, $key, $hash, $index, $count, $members) {
+# Fills a group (new, or emptied) and saves it. For a new group, throws if Outlook didn't take every
+# member (its count is only right for a group that was never saved before).
+function Fill-Part($dl, $name, $body, $key, $hash, $index, $count, $members, $isNew) {
     $mail = New-Recipients $members
-    $dl = $null
     try {
-        $dl = $script:folder.Items.Add('IPM.DistList')
         $dl.DLName = $name
         $dl.Body = $body
         Set-Prop $dl 'MosaiqId' $key
@@ -93,19 +167,15 @@ function New-Part($name, $body, $key, $hash, $index, $count, $members) {
         $want = $mail.Recipients.Count
         if ($want -gt 0) { $dl.AddMembers($mail.Recipients) }
         $dl.Save()
-        if ($dl.MemberCount -lt $want) { throw "Outlook kept only $($dl.MemberCount) of $want addresses" }
-        return $dl
-    } catch {
-        if ($dl) { Remove-ForGood $dl $key }
-        throw
+        if ($isNew -and $dl.MemberCount -lt $want) { throw "Outlook kept only $($dl.MemberCount) of $want addresses" }
     } finally {
         $mail.Close(1) # olDiscard
     }
 }
 
-# Writes a list as one contact group, or in parts if it is too large for one. The old
-# groups of the list are only removed once the new ones are complete.
-function Write-List($g, $old) {
+# Writes a list as one contact group, or in parts if it is too large for one. Existing groups of the list
+# are emptied and filled again where they are; only one Outlook won't empty is replaced.
+function Write-List($g, $parts) {
     $total = @($g.members).Count
     $sizes = @($total, 500, 250, 100, 50) | Where-Object { $_ -gt 0 -and $_ -le [math]::Max($total, 1) } | Sort-Object -Descending -Unique
     if (-not $sizes) { $sizes = @(1) }
@@ -121,17 +191,41 @@ function Write-List($g, $old) {
         try {
             for ($i = 0; $i -lt $chunks.Count; $i++) {
                 $name = if ($chunks.Count -eq 1) { $g.name } else { "$($g.name) ($($i + 1)/$($chunks.Count))" }
-                $made.Add((New-Part $name $g.body $g.key $g.hash ($i + 1) $chunks.Count $chunks[$i]))
+                $dl = $null
+                $isNew = $false
+                if ($i -lt $parts.Count -and $null -ne $parts[$i]) {
+                    try {
+                        Clear-Members $parts[$i]
+                        $dl = $parts[$i]
+                    } catch {
+                        # A group Outlook won't empty: a new one takes its place, the old one goes below.
+                        $dl = $null
+                    }
+                }
+                if (-not $dl) {
+                    $dl = $script:folder.Items.Add('IPM.DistList')
+                    $isNew = $true
+                    $made.Add($dl)
+                    if ($i -lt $parts.Count -and $null -ne $parts[$i]) {
+                        $script:replaced += , $parts[$i]
+                        $parts[$i] = $null
+                    }
+                }
+                Fill-Part $dl $name $g.body $g.key $g.hash ($i + 1) $chunks.Count $chunks[$i] $isNew
             }
-            foreach ($p in $old) { Remove-ForGood $p $g.key }
+            # Parts no longer needed, and the ones replaced above.
+            for ($i = 0; $i -lt $parts.Count; $i++) {
+                if ($null -eq $parts[$i]) { continue }
+                if ($i -ge $chunks.Count) { Remove-Group $parts[$i] $g.key }
+            }
+            foreach ($old in $script:replaced) { Remove-Group $old $g.key }
             $script:result.parts += $chunks.Count
             return
         } catch {
             $lastError = $_.Exception.Message
-            foreach ($p in $made) { Remove-ForGood $p $g.key }
+            foreach ($p in $made) { if ($p.EntryID) { Remove-Group $p $g.key } }
         }
     }
-    # Plain ASCII only in this script: PowerShell reads curly quotes as string delimiters.
     throw ('"' + $g.name + '": ' + $lastError)
 }
 
@@ -195,11 +289,11 @@ try {
         $result.error = "Outlook couldn't be started: $($_.Exception.Message)"
         Finish
     }
-    $ns = $ol.GetNamespace('MAPI')
-    $contacts = $ns.GetDefaultFolder(10) # olFolderContacts
+    $script:ns = $ol.GetNamespace('MAPI')
+    $contactsFolder = $ns.GetDefaultFolder(10) # olFolderContacts
     $script:deletedItems = $ns.GetDefaultFolder(3) # olFolderDeletedItems
     $script:folder = $null
-    foreach ($f in $contacts.Folders) {
+    foreach ($f in $contactsFolder.Folders) {
         if ($f.Name -eq $job.folderName) { $script:folder = $f; break }
     }
 
@@ -212,21 +306,29 @@ try {
     }
 
     if (-not $folder) {
-        $script:folder = $contacts.Folders.Add($job.folderName, 10)
+        $script:folder = $contactsFolder.Folders.Add($job.folderName, 10)
     }
     try { $folder.ShowAsOutlookAB = $true } catch { }
 
-    # Our groups already there, by list id, parts in order.
+    # What is there now: our groups by list id (parts in order), our contacts by contact id.
     $existing = @{}
+    $people = @{}
     $items = @()
     foreach ($it in $folder.Items) { $items += $it }
     foreach ($it in $items) {
-        if ($it.Class -ne 69) { continue } # olDistributionList
-        $key = Get-Prop $it 'MosaiqId'
-        if (-not $key) { continue }
-        if (-not $existing.ContainsKey($key)) { $existing[$key] = [System.Collections.Generic.List[object]]::new() }
-        $existing[$key].Add($it)
+        if ($it.Class -eq 69) { # olDistributionList
+            $key = Get-Prop $it 'MosaiqId'
+            if (-not $key) { continue }
+            if (-not $existing.ContainsKey($key)) { $existing[$key] = [System.Collections.Generic.List[object]]::new() }
+            $existing[$key].Add($it)
+        } elseif ($it.Class -eq 40) { # olContact
+            $key = Get-Prop $it 'MosaiqContact'
+            if ($key) { $people[$key] = $it }
+        }
     }
+
+    $goneContacts = Sync-Contacts @($job.contacts) $people
+    $script:entries = Get-Entries
 
     $wanted = @{}
     foreach ($g in $job.groups) {
@@ -245,6 +347,7 @@ try {
         }
         try {
             $isNew = $sorted.Count -eq 0
+            $script:replaced = @()
             Write-List $g $sorted
             if ($isNew) { $result.created++ } else { $result.updated++ }
         } catch {
@@ -255,8 +358,14 @@ try {
 
     foreach ($key in @($existing.Keys)) {
         if ($wanted.ContainsKey($key)) { continue }
-        foreach ($p in $existing[$key]) { Remove-ForGood $p $key }
+        foreach ($p in $existing[$key]) { Remove-Group $p $key }
         $result.removed++
+    }
+
+    # Contacts no list holds any more, now that no group points at them.
+    foreach ($pair in $goneContacts) {
+        Remove-ForGood $pair[1] 'MosaiqContact' $pair[0] 'IPM.Contact'
+        $result.contacts++
     }
     Finish
 } catch {

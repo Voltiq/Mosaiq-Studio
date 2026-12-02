@@ -45,8 +45,9 @@ and 9 ms per keystroke in the add field; pasting 10,000 addresses at once parses
 - [x] Lists in vCard and LDIF files (from Thunderbird, Apple Contacts…) come in as lists
 
 ### Mail apps
-- [x] **Outlook (classic, Windows)**: lists become contact groups in a "Mosaiq Studio" contacts folder that
-      Outlook shows as an address book; only changed lists are rewritten; large lists split into parts
+- [x] **Outlook (classic, Windows)**: people become contacts and lists contact groups in a "Mosaiq Studio"
+      contacts folder that Outlook shows as an address book; groups updated in place, only changed lists
+      rewritten, large lists split into parts; on Exchange / Microsoft 365 also visible in the new Outlook
 - [x] **Thunderbird**: a "Mosaiq Studio" address book with one mailing list per list, in every profile you
       choose; read-only there, so edits happen in one place
 - [x] Automatic sync after every change (per app, can be turned off), or Sync now
@@ -72,6 +73,8 @@ and 9 ms per keystroke in the add field; pasting 10,000 addresses at once parses
 - [ ] Blocklist: addresses that never go into any list (unsubscribed)
 
 ## v1.2 — More control in Outlook
+- [ ] Option to put the contact groups in the main Contacts folder, so the new Outlook also lists them under
+      "Your contact lists"
 - [ ] Choose the Outlook account / data file the groups go into
 - [ ] Optionally write into the main Contacts folder instead of a separate one
 - [ ] Sync the groups' notes (description) and categories (colour)

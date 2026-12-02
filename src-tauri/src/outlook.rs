@@ -31,6 +31,8 @@ pub struct Report {
     pub removed: usize,
     pub unchanged: usize,
     pub parts: usize,
+    /// Contacts created, changed or removed in the folder.
+    pub contacts: usize,
     pub skipped: Vec<String>,
 }
 
@@ -39,7 +41,16 @@ pub struct Report {
 struct Job<'a> {
     mode: &'a str,
     folder_name: &'a str,
+    contacts: Vec<Person>,
     groups: Vec<Group>,
+}
+
+/// One contact in the folder per address; group members point at these.
+#[derive(Serialize, Debug, PartialEq)]
+struct Person {
+    key: String,
+    name: String,
+    email: String,
 }
 
 #[derive(Serialize)]
@@ -69,7 +80,8 @@ fn groups(lists: &[Resolved]) -> Vec<Group> {
                 .filter(|m| seen.insert(m.email.to_lowercase()))
                 .map(|m| GroupMember { name: m.name.clone(), email: m.email.clone() })
                 .collect();
-            let mut parts: Vec<&str> = vec!["v1", &l.name, &l.description];
+            // v2: members point at contacts in the folder (v1 groups had typed-in addresses, which the new Outlook shows as empty).
+            let mut parts: Vec<&str> = vec!["v2", &l.name, &l.description];
             for m in &members {
                 parts.push(&m.name);
                 parts.push(&m.email);
@@ -77,6 +89,17 @@ fn groups(lists: &[Resolved]) -> Vec<Group> {
             let hash = fnv(&parts);
             Group { key: l.id.clone(), name: if l.name.is_empty() { "List".into() } else { l.name.clone() }, body: l.description.clone(), hash, members }
         })
+        .collect()
+}
+
+/// Everyone in any list, once per address (the first contact with it wins), in list order.
+fn people(lists: &[Resolved]) -> Vec<Person> {
+    let mut seen = std::collections::HashSet::new();
+    lists
+        .iter()
+        .flat_map(|l| l.members.iter())
+        .filter(|m| seen.insert(m.email.to_lowercase()))
+        .map(|m| Person { key: m.id.clone(), name: m.name.clone(), email: m.email.clone() })
         .collect()
 }
 
@@ -110,7 +133,7 @@ fn run(mode: &str, lists: &[Resolved]) -> Result<Report, String> {
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-    let job = Job { mode, folder_name: FOLDER, groups: groups(lists) };
+    let job = Job { mode, folder_name: FOLDER, contacts: people(lists), groups: groups(lists) };
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("mosaiq-studio-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -192,5 +215,16 @@ mod tests {
         b.name = "B".into();
         assert_ne!(groups(&[b])[0].hash, g[0].hash);
         assert_eq!(groups(&[a])[0].hash, g[0].hash);
+    }
+
+    #[test]
+    fn people_once_per_address() {
+        let m = |id: &str, e: &str| Member { id: id.into(), email: e.into(), name: id.into() };
+        let lists = vec![
+            Resolved { id: "a".into(), name: "A".into(), description: "".into(), members: vec![m("1", "x@y.de"), m("2", "z@y.de")] },
+            Resolved { id: "b".into(), name: "B".into(), description: "".into(), members: vec![m("3", "X@y.de"), m("1", "x@y.de")] },
+        ];
+        let p = people(&lists);
+        assert_eq!(p.iter().map(|p| p.key.as_str()).collect::<Vec<_>>(), vec!["1", "2"]);
     }
 }
