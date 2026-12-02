@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.0 — 2026-12-02
+
+More control over where your lists go in Outlook. All of it is under Mail apps › Outlook.
+
+### Added
+- **Put the lists**: in their own folder "Mosaiq Studio" (as before), **groups in Contacts with the people
+  in "Mosaiq Studio"** (the new Outlook then lists them under "Your contact lists" too), or **everything in
+  Contacts**. There, people you already have as a contact are used as they are instead of being added
+  twice. Switching moves the groups and contacts that are there, so Outlook's search doesn't fill up with
+  deleted copies.
+- **Account**: choose which Outlook account or data file gets the lists, for example a shared mailbox. When
+  you switch, the lists are taken out of the previous account.
+- **Categories in the lists' colours**: each group and the people in it get a category named after the list,
+  in the list's colour, so you can sort and filter by list in Outlook. The list's description was already
+  the group's notes.
+
 ## 1.1.0 — 2026-12-02
 
 Bring the lists you already have, and keep them tidy.

@@ -1397,3 +1397,25 @@
   font-size: var(--font-size-small);
   white-space: nowrap;
 }
+
+/* ----- Outlook: where the lists go ----- */
+
+.app-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-150);
+  padding: var(--space-150);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.app-options .select-trigger {
+  width: 100%;
+}
+
+.app-option-row {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--space-200);
+}

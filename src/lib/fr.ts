@@ -510,6 +510,25 @@ export const fr: Record<string, string> = {
   "Unsubscribed: not added": "Désabonné : non ajouté",
   "{0} unsubscribed: not added": "{0} désabonnées : non ajoutées",
 
+  // ----- 1.2: where the lists go in Outlook -----
+  "Chosen account": "Compte choisi",
+  "Default account": "Compte par défaut",
+  "{0} (default)": "{0} (par défaut)",
+  "Account no longer in Outlook": "Compte qui n’est plus dans Outlook",
+  "Each list becomes a contact group, and each person in your lists a contact, in your Contacts folder. People you already have as a contact there are used as they are. Only what Mosaiq Studio made is ever changed.": "Chaque liste devient un groupe de contacts, et chaque personne de vos listes un contact, dans votre dossier Contacts. Les personnes que vous y avez déjà comme contact sont utilisées telles quelles. Seul ce que Mosaiq Studio a créé est modifié.",
+  "Each list becomes a contact group in your Contacts folder, so the new Outlook also lists it under “Your contact lists”. The people go into the contacts folder “Mosaiq Studio”. Only what Mosaiq Studio made is ever changed.": "Chaque liste devient un groupe de contacts dans votre dossier Contacts, pour que le nouvel Outlook l’affiche aussi sous « Vos listes de contacts ». Les personnes vont dans le dossier de contacts « Mosaiq Studio ». Seul ce que Mosaiq Studio a créé est modifié.",
+  "Account": "Compte",
+  "Put the lists": "Placer les listes",
+  "In their own folder “Mosaiq Studio”": "Dans leur propre dossier « Mosaiq Studio »",
+  "Groups in Contacts, people in “Mosaiq Studio”": "Groupes dans Contacts, personnes dans « Mosaiq Studio »",
+  "Everything in Contacts": "Tout dans Contacts",
+  "Categories in the lists' colours": "Catégories aux couleurs des listes",
+  "Each group and its people get a category named after the list, so you can sort and filter by list in Outlook.": "Chaque groupe et ses personnes reçoivent une catégorie au nom de la liste, pour trier et filtrer par liste dans Outlook.",
+  "People › Contacts": "Contacts › Contacts",
+  "Groups: People › Contacts · people: People › Contacts › Mosaiq Studio": "Groupes : Contacts › Contacts · personnes : Contacts › Contacts › Mosaiq Studio",
+  "Couldn't take the lists out of the previous Outlook account": "Impossible de retirer les listes du compte Outlook précédent",
+  "The Outlook account chosen in Mosaiq Studio is no longer there. Choose another under Mail apps.": "Le compte Outlook choisi dans Mosaiq Studio n’existe plus. Choisissez-en un autre dans Applis de messagerie.",
+
   // ----- Messages from the Rust side -----
   "Close Thunderbird first, then try again.": "Fermez d’abord Thunderbird, puis réessayez.",
   "Outlook (classic) isn't installed on this PC.": "Outlook (classique) n’est pas installé sur ce PC.",

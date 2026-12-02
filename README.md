@@ -40,7 +40,9 @@ protected your PC": choose **More info › Run anyway**.
   every future paste and import.
 - **Outlook**: each person becomes a contact and each list a contact group in a "Mosaiq Studio" contacts
   folder, which Outlook also shows as an address book. Type the list's name in *To* and Outlook fills in
-  everyone. Written through the classic Outlook on Windows; on an Exchange / Microsoft 365 mailbox the
+  everyone. Under Mail apps you choose the account, whether the groups (or everything) go into your main
+  Contacts folder instead, and whether each list becomes a category in its colour. Written through the
+  classic Outlook on Windows; on an Exchange / Microsoft 365 mailbox the
   groups and people also appear in the new Outlook and Outlook on the web. Only that folder is ever
   touched; groups are updated in place, only lists that changed are written again, and lists too large
   for one contact group are split into parts.

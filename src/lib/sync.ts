@@ -9,7 +9,7 @@ import * as api from "./api";
 import { t } from "./i18n";
 import { onSaved } from "./store";
 import { toast } from "./toast";
-import type { OlStatus, TbStatus } from "./types";
+import type { OlLayout, OlOptions, OlStatus, OlStore, TbStatus } from "./types";
 
 export type App = "outlook" | "thunderbird";
 
@@ -18,6 +18,11 @@ export interface Prefs {
   thunderbird: boolean;
   /** Profile folders that get the address book. */
   profiles: string[];
+  /** The Outlook account / data file the lists go into; empty for the default one. */
+  outlookStore: string;
+  outlookLayout: OlLayout;
+  /** A category per list, in its colour, on its group and its people. */
+  outlookCategories: boolean;
 }
 
 export interface AppState {
@@ -35,6 +40,8 @@ export interface SyncState {
   thunderbird: AppState;
   outlookStatus: OlStatus | null;
   thunderbirdStatus: TbStatus | null;
+  /** The Outlook accounts to choose from, once looked up. */
+  outlookStores: OlStore[] | null;
 }
 
 const KEY = "mosaiq-studio.sync";
@@ -48,9 +55,12 @@ function loadPrefs(): Prefs {
       outlook: s.outlook === true,
       thunderbird: s.thunderbird === true,
       profiles: Array.isArray(s.profiles) ? s.profiles.filter((p: unknown) => typeof p === "string") : [],
+      outlookStore: typeof s.outlookStore === "string" ? s.outlookStore : "",
+      outlookLayout: ["own", "groups-main", "main"].includes(s.outlookLayout) ? s.outlookLayout : "own",
+      outlookCategories: s.outlookCategories === true,
     };
   } catch {
-    return { outlook: false, thunderbird: false, profiles: [] };
+    return { outlook: false, thunderbird: false, profiles: [], outlookStore: "", outlookLayout: "own", outlookCategories: false };
   }
 }
 
@@ -65,7 +75,19 @@ function loadLast(app: App): number | null {
 
 const idle = (app: App): AppState => ({ busy: false, last: loadLast(app), error: null, note: null });
 
-let state: SyncState = { prefs: loadPrefs(), outlook: idle("outlook"), thunderbird: idle("thunderbird"), outlookStatus: null, thunderbirdStatus: null };
+let state: SyncState = {
+  prefs: loadPrefs(),
+  outlook: idle("outlook"),
+  thunderbird: idle("thunderbird"),
+  outlookStatus: null,
+  thunderbirdStatus: null,
+  outlookStores: null,
+};
+
+/** How the lists are written into Outlook, as the Rust side takes it. */
+export function outlookOptions(p: Prefs = state.prefs): OlOptions {
+  return { storeId: p.outlookStore, layout: p.outlookLayout, categories: p.outlookCategories };
+}
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<SyncState>) {
@@ -137,7 +159,7 @@ export async function syncOutlook(quiet = false): Promise<boolean> {
   }
   setApp("outlook", { busy: true });
   try {
-    const r = await api.outlookSync();
+    const r = await api.outlookSync(outlookOptions());
     const skipped = r.skipped.length ? t("Outlook couldn't use {0} addresses: {1}", r.skipped.length, r.skipped.slice(0, 5).join(", ")) : null;
     finished("outlook", skipped);
     if (!quiet) {
@@ -214,4 +236,36 @@ export function startSync() {
     if (state.prefs.outlook && state.outlookStatus?.installed) void syncOutlook(true);
     if (state.prefs.thunderbird) void syncThunderbird(true);
   });
+}
+
+let storesLoading: Promise<void> | null = null;
+
+/** Looks up the Outlook accounts once (it starts Outlook in the background, so only when asked). */
+export function loadOutlookStores(force = false): Promise<void> {
+  if (storesLoading && !force) return storesLoading;
+  storesLoading = api
+    .outlookStores()
+    .then((stores) => set({ outlookStores: stores }))
+    .catch(() => set({ outlookStores: [] }));
+  return storesLoading;
+}
+
+/**
+ * Changes where the lists go in Outlook. Within the same account the next sync moves what is
+ * there; when the account changes, the lists are first taken out of the old one.
+ */
+export async function setOutlookPlace(patch: Partial<Pick<Prefs, "outlookStore" | "outlookLayout" | "outlookCategories">>) {
+  const before = outlookOptions();
+  setPrefs(patch);
+  if (!state.prefs.outlook || !state.outlookStatus?.installed) return;
+  if (before.storeId !== state.prefs.outlookStore) {
+    setApp("outlook", { busy: true });
+    try {
+      await api.outlookRemove(before);
+    } catch (e) {
+      toast({ kind: "warning", title: t("Couldn't take the lists out of the previous Outlook account"), description: api.errorText(e) });
+    }
+    setApp("outlook", { busy: false });
+  }
+  void syncOutlook();
 }

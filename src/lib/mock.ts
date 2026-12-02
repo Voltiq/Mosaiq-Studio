@@ -145,6 +145,14 @@ export function installMockBackend() {
       tbConnected = true;
       return { lists: library.lists.length, members: library.lists.reduce((n, l) => n + l.members.length, 0), profiles: profiles.length, restart: true };
     },
+    outlook_stores: async () => {
+      await wait(700);
+      return [
+        { id: "store-1", name: "alex@firma.de", isDefault: true, exchange: true },
+        { id: "store-2", name: "Team Vertrieb (shared)", isDefault: false, exchange: true },
+        { id: "store-3", name: "alex@gmail.com", isDefault: false, exchange: false },
+      ];
+    },
     outlook_groups: async () => {
       await wait(1200);
       return [

@@ -2,7 +2,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { te } from "./i18n";
-import type { ExportFormat, ImportFile, Library, Loaded, OlReport, OlStatus, SourceGroup, TbReport, TbStatus } from "./types";
+import type { ExportFormat, ImportFile, Library, Loaded, OlOptions, OlReport, OlStatus, OlStore, SourceGroup, TbReport, TbStatus } from "./types";
 
 export const loadLibrary = () => invoke<Loaded>("load_library");
 export const saveLibrary = (library: Library) => invoke<void>("save_library", { library });
@@ -15,8 +15,10 @@ export const thunderbirdStatus = () => invoke<TbStatus>("thunderbird_status");
 export const thunderbirdSync = (profiles: string[]) => invoke<TbReport>("thunderbird_sync", { profiles });
 export const thunderbirdDisconnect = (profile: string) => invoke<void>("thunderbird_disconnect", { profile });
 export const outlookStatus = () => invoke<OlStatus>("outlook_status");
-export const outlookSync = () => invoke<OlReport>("outlook_sync");
-export const outlookRemove = () => invoke<OlReport>("outlook_remove");
+export const outlookSync = (options: OlOptions) => invoke<OlReport>("outlook_sync", { options });
+export const outlookRemove = (options: OlOptions) => invoke<OlReport>("outlook_remove", { options });
+/** The accounts and data files with a contacts folder (starts Outlook in the background if needed). */
+export const outlookStores = () => invoke<OlStore[]>("outlook_stores");
 /** Every contact group in Outlook other than Mosaiq Studio's own (starts Outlook in the background if needed). */
 export const outlookGroups = () => invoke<SourceGroup[]>("outlook_groups");
 /** Every mailing list in every Thunderbird address book other than Mosaiq Studio's own. */

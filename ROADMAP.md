@@ -74,11 +74,13 @@ and 9 ms per keystroke in the add field; pasting 10,000 addresses at once parses
 - [x] Blocklist: addresses or whole domains (@example.com) that never go into any list (unsubscribed)
 
 ## v1.2 — More control in Outlook
-- [ ] Option to put the contact groups in the main Contacts folder, so the new Outlook also lists them under
-      "Your contact lists"
-- [ ] Choose the Outlook account / data file the groups go into
-- [ ] Optionally write into the main Contacts folder instead of a separate one
-- [ ] Sync the groups' notes (description) and categories (colour)
+- [x] Option to put the contact groups in the main Contacts folder, so the new Outlook also lists them under
+      "Your contact lists" (people stay in the Mosaiq Studio folder)
+- [x] Choose the Outlook account / data file the groups go into (switching takes them out of the old one)
+- [x] Optionally write into the main Contacts folder instead of a separate one (your own contacts are used
+      instead of adding the same person twice); switching layouts moves the items instead of recreating them
+- [x] Sync the groups' notes (description) and categories (one per list, in its colour, on the group and
+      its people)
 
 ## v1.3 — Live sync for every app (CardDAV)
 - [ ] Built-in CardDAV server on this PC (localhost) with one address book: Thunderbird, eM Client,

@@ -87,6 +87,8 @@ pub struct Resolved {
     pub id: String,
     pub name: String,
     pub description: String,
+    /// The list's colour tag (violet, blue…).
+    pub color: String,
     pub members: Vec<Member>,
 }
 
@@ -102,6 +104,7 @@ impl Library {
                 id: l.id.clone(),
                 name: l.name.trim().to_string(),
                 description: l.description.trim().to_string(),
+                color: l.color.clone(),
                 members: l
                     .members
                     .iter()

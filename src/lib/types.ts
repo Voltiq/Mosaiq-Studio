@@ -87,6 +87,24 @@ export interface OlStatus {
   newOutlook: boolean;
 }
 
+/** An Outlook account or data file the lists can go into. */
+export interface OlStore {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  exchange: boolean;
+}
+
+/** Where in Outlook: "own" folder, groups in the main Contacts ("groups-main"), or everything there ("main"). */
+export type OlLayout = "own" | "groups-main" | "main";
+
+export interface OlOptions {
+  /** Empty for the default account. */
+  storeId: string;
+  layout: OlLayout;
+  categories: boolean;
+}
+
 export interface OlReport {
   ok: boolean;
   error: string | null;
@@ -96,6 +114,7 @@ export interface OlReport {
   unchanged: number;
   parts: number;
   skipped: string[];
+  moved: number;
 }
 
 export type ExportFormat = "xlsx" | "csv" | "google" | "outlook" | "vcard3" | "vcard4" | "ldif";

@@ -4,15 +4,16 @@ import { exportTo, FORMATS } from "../lib/actions";
 import * as api from "../lib/api";
 import { locale, t } from "../lib/i18n";
 import { useStore } from "../lib/store";
-import { refreshStatus, setPrefs, syncOutlook, syncThunderbird, useSync, type AppState } from "../lib/sync";
+import { loadOutlookStores, outlookOptions, refreshStatus, setOutlookPlace, setPrefs, syncOutlook, syncThunderbird, useSync, type AppState } from "../lib/sync";
 import { toast } from "../lib/toast";
-import type { ExportFormat } from "../lib/types";
+import type { ExportFormat, OlLayout, OlStore } from "../lib/types";
 import { cx } from "../lib/utils";
 import { ConfirmDialog } from "./Dialogs";
 import type { GroupSource } from "./GroupImportDialog";
 import { Toggle } from "./SettingsDialog";
 import { Button } from "./ui/Button";
 import { Lozenge, SectionMessage, Spinner } from "./ui/Feedback";
+import { Select } from "./ui/Select";
 
 /** "2 minutes ago", in the interface's language. */
 export function ago(time: number | null): string {
@@ -63,6 +64,16 @@ const GUIDES: { app: () => string; format: ExportFormat; how: () => string }[] =
   { app: () => t("Excel"), format: "xlsx", how: () => t("One sheet per list, with name and address.") },
 ];
 
+/** The accounts to choose from; until Outlook has been asked, just the current choice. */
+function storeOptions(stores: OlStore[] | null, current: string): { value: string; label: string }[] {
+  if (!stores) return [{ value: current, label: current ? t("Chosen account") : t("Default account") }];
+  const def = stores.find((s) => s.isDefault);
+  const out = [{ value: "", label: def ? t("{0} (default)", def.name) : t("Default account") }];
+  for (const s of stores) if (!s.isDefault) out.push({ value: s.id, label: s.name });
+  if (current && !stores.some((s) => s.id === current)) out.push({ value: current, label: t("Account no longer in Outlook") });
+  return out;
+}
+
 export function AppsPage({ showDialog, onImportFrom }: { showDialog: (d: ReactNode) => void; onImportFrom: (source: GroupSource) => void }) {
   const sync = useSync();
   const { library } = useStore();
@@ -74,6 +85,10 @@ export function AppsPage({ showDialog, onImportFrom }: { showDialog: (d: ReactNo
   }, []);
 
   const ol = sync.outlookStatus;
+  // The account choice needs Outlook's list of accounts: looked up once Outlook is known to be there.
+  useEffect(() => {
+    if (ol?.installed) void loadOutlookStores();
+  }, [ol?.installed]);
   const tb = sync.thunderbirdStatus;
   const prefs = sync.prefs;
   const total = library.lists.length;
@@ -99,7 +114,7 @@ export function AppsPage({ showDialog, onImportFrom }: { showDialog: (d: ReactNo
         onConfirm={async () => {
           setPrefs({ outlook: false });
           try {
-            const r = await api.outlookRemove();
+            const r = await api.outlookRemove(outlookOptions());
             toast({ kind: "success", title: r.removed ? t("Removed from Outlook") : t("There was nothing to remove in Outlook") });
           } catch (e) {
             toast({ kind: "error", title: t("Couldn't remove the lists from Outlook"), description: api.errorText(e) });
@@ -169,12 +184,55 @@ export function AppsPage({ showDialog, onImportFrom }: { showDialog: (d: ReactNo
               <Toggle label={t("Keep Outlook up to date")} checked={prefs.outlook && !!ol?.installed} onChange={outlookOn} disabled={!ol?.installed} />
             </header>
             <p className="app-text">
-              {t("Each person in your lists becomes a contact, and each list a contact group, in the contacts folder “Mosaiq Studio”, which Outlook also shows as an address book. Only that folder is ever changed.")}
+              {prefs.outlookLayout === "main"
+                ? t("Each list becomes a contact group, and each person in your lists a contact, in your Contacts folder. People you already have as a contact there are used as they are. Only what Mosaiq Studio made is ever changed.")
+                : prefs.outlookLayout === "groups-main"
+                  ? t("Each list becomes a contact group in your Contacts folder, so the new Outlook also lists it under “Your contact lists”. The people go into the contacts folder “Mosaiq Studio”. Only what Mosaiq Studio made is ever changed.")
+                  : t("Each person in your lists becomes a contact, and each list a contact group, in the contacts folder “Mosaiq Studio”, which Outlook also shows as an address book. Only that folder is ever changed.")}
             </p>
+            {ol?.installed && (
+              <div className="app-options">
+                <label className="field">
+                  <span className="field-label">{t("Account")}</span>
+                  <Select
+                    label={t("Account")}
+                    value={prefs.outlookStore}
+                    options={storeOptions(sync.outlookStores, prefs.outlookStore)}
+                    onChange={(outlookStore) => void setOutlookPlace({ outlookStore })}
+                  />
+                </label>
+                <label className="field">
+                  <span className="field-label">{t("Put the lists")}</span>
+                  <Select
+                    label={t("Put the lists")}
+                    value={prefs.outlookLayout}
+                    options={[
+                      { value: "own" as OlLayout, label: t("In their own folder “Mosaiq Studio”") },
+                      { value: "groups-main" as OlLayout, label: t("Groups in Contacts, people in “Mosaiq Studio”") },
+                      { value: "main" as OlLayout, label: t("Everything in Contacts") },
+                    ]}
+                    onChange={(outlookLayout) => void setOutlookPlace({ outlookLayout })}
+                  />
+                </label>
+                <div className="app-option-row">
+                  <div className="settings-label">
+                    {t("Categories in the lists' colours")}
+                    <span className="settings-hint">{t("Each group and its people get a category named after the list, so you can sort and filter by list in Outlook.")}</span>
+                  </div>
+                  <Toggle label={t("Categories in the lists' colours")} checked={prefs.outlookCategories} onChange={(outlookCategories) => void setOutlookPlace({ outlookCategories })} />
+                </div>
+              </div>
+            )}
             <dl className="facts">
               <div className="fact">
                 <dt>{t("Where")}</dt>
-                <dd>{t("People › Contacts › Mosaiq Studio")}</dd>
+                <dd>
+                  {prefs.outlookLayout === "main"
+                    ? t("People › Contacts")
+                    : prefs.outlookLayout === "groups-main"
+                      ? t("Groups: People › Contacts · people: People › Contacts › Mosaiq Studio")
+                      : t("People › Contacts › Mosaiq Studio")}
+                </dd>
               </div>
               <div className="fact">
                 <dt>{t("Version")}</dt>
@@ -196,7 +254,7 @@ export function AppsPage({ showDialog, onImportFrom }: { showDialog: (d: ReactNo
                 {t("Other apps can't add contact groups to the new Outlook for Windows. Use the classic Outlook (Microsoft 365 / Office), or export a CSV file for the new Outlook below.")}
               </SectionMessage>
             )}
-            {ol?.installed && (
+            {ol?.installed && prefs.outlookLayout === "own" && (
               <p className="app-hint">
                 {t("The new Outlook shows the lists when you type their name in To, and the people under People › Mosaiq Studio; it lists only contact lists from your main Contacts folder under “Your contact lists”.")}
               </p>

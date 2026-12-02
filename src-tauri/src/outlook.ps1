@@ -16,9 +16,11 @@
 # accepts them.
 #
 # Input: a UTF-8 JSON file {
-#   mode: "sync" | "remove" | "read", folderName,
-#   contacts: [ { key, name, email } ],
-#   groups: [ { key, name, body, hash, members: [ { name, email } ] } ] }
+#   mode: "sync" | "remove" | "read" | "stores", folderName,
+#   storeId (the account / data file, empty for the default one),
+#   layout: "own" | "groups-main" | "main", categories (one per list, in its colour),
+#   contacts: [ { key, name, email, categories } ],
+#   groups: [ { key, name, body, hash, category, color, members: [ { name, email } ] } ] }
 # Output: a UTF-8 JSON file with what was done, or the error. "read" leaves everything as it is and
 # returns every other contact group in Outlook: groups: [ { id, name, source, members: [ { name, email } ] } ].
 #
@@ -30,7 +32,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$result = [ordered]@{ ok = $true; error = $null; created = 0; updated = 0; removed = 0; unchanged = 0; parts = 0; contacts = 0; skipped = @(); groups = @() }
+$result = [ordered]@{ ok = $true; error = $null; created = 0; updated = 0; removed = 0; unchanged = 0; parts = 0; contacts = 0; skipped = @(); groups = @(); stores = @(); moved = 0 }
 
 function Finish {
     $json = $result | ConvertTo-Json -Compress -Depth 8
@@ -68,9 +70,10 @@ function Remove-Group($item, $key) { Remove-ForGood $item 'MosaiqId' $key 'IPM.D
 
 # ----- Contacts -----
 
-function Set-Contact($c, $name, $email) {
+function Set-Contact($c, $name, $email, $categories) {
     $display = if ($name) { "$name ($email)" } else { $email }
     $changed = $false
+    if ([string]$c.Categories -ne $categories) { $c.Categories = $categories; $changed = $true }
     if ($c.FullName -ne $name) { $c.FullName = $name; $changed = $true }
     if (-not $name -and $c.FileAs -ne $email) { $c.FileAs = $email; $changed = $true }
     if ($c.Email1Address -ne $email) { $c.Email1Address = $email; $changed = $true }
@@ -79,19 +82,28 @@ function Set-Contact($c, $name, $email) {
     return $changed
 }
 
-# Makes the folder's contacts match the people in the lists. Returns our contacts no list holds any more,
-# to be removed after the groups no longer point at them.
-function Sync-Contacts($wanted, $have) {
+# Makes the people folder's contacts match the people in the lists. Someone the folder already has as a
+# contact of your own (in the main Contacts folder) is used as they are, not added twice. Returns our
+# contacts no list holds any more, to be removed after the groups no longer point at them.
+function Sync-Contacts($wanted, $have, $own) {
     $keep = @{}
     foreach ($w in $wanted) {
-        $keep[$w.key] = $true
         $c = $have[$w.key]
+        $addr = $w.email.ToLowerInvariant()
+        # Your own contact has this address: groups point at it, and ours (if any) goes.
+        if ($own.ContainsKey($addr)) {
+            if ($null -ne $c) { $script:rebind[$addr] = $true }
+            continue
+        }
+        $keep[$w.key] = $true
         $isNew = $null -eq $c
         if ($isNew) {
-            $c = $script:folder.Items.Add('IPM.Contact')
+            $script:rebind[$addr] = $true
+            $c = $script:peopleFolder.Items.Add('IPM.Contact')
             Set-Prop $c 'MosaiqContact' $w.key
         }
-        if ((Set-Contact $c $w.name $w.email) -or $isNew) {
+        $cats = if ($script:useCategories) { (@($w.categories) | Where-Object { $_ }) -join $script:catSeparator } else { '' }
+        if ((Set-Contact $c $w.name $w.email $cats) -or $isNew) {
             $c.Save()
             $script:result.contacts++
         }
@@ -110,7 +122,7 @@ function Get-Entries {
     foreach ($a in $script:ns.AddressLists) {
         try {
             $f = $a.GetContactsFolder()
-            if ($f -and $f.EntryID -eq $script:folder.EntryID) { $list = $a; break }
+            if ($f -and $f.EntryID -eq $script:peopleFolder.EntryID) { $list = $a; break }
         } catch { }
     }
     if (-not $list) { return $map }
@@ -156,11 +168,12 @@ function Clear-Members($dl) {
 
 # Fills a group (new, or emptied) and saves it. For a new group, throws if Outlook didn't take every
 # member (its count is only right for a group that was never saved before).
-function Fill-Part($dl, $name, $body, $key, $hash, $index, $count, $members, $isNew) {
+function Fill-Part($dl, $name, $body, $key, $hash, $index, $count, $members, $isNew, $category) {
     $mail = New-Recipients $members
     try {
         $dl.DLName = $name
         $dl.Body = $body
+        $dl.Categories = $category
         Set-Prop $dl 'MosaiqId' $key
         Set-Prop $dl 'MosaiqHash' $hash
         Set-Prop $dl 'MosaiqPart' $index
@@ -204,7 +217,7 @@ function Write-List($g, $parts) {
                     }
                 }
                 if (-not $dl) {
-                    $dl = $script:folder.Items.Add('IPM.DistList')
+                    $dl = $script:groupFolder.Items.Add('IPM.DistList')
                     $isNew = $true
                     $made.Add($dl)
                     if ($i -lt $parts.Count -and $null -ne $parts[$i]) {
@@ -212,7 +225,8 @@ function Write-List($g, $parts) {
                         $parts[$i] = $null
                     }
                 }
-                Fill-Part $dl $name $g.body $g.key $g.hash ($i + 1) $chunks.Count $chunks[$i] $isNew
+                $category = if ($script:useCategories -and $g.category) { [string]$g.category } else { '' }
+                Fill-Part $dl $name $g.body $g.key $g.hash ($i + 1) $chunks.Count $chunks[$i] $isNew $category
             }
             # Parts no longer needed, and the ones replaced above.
             for ($i = 0; $i -lt $parts.Count; $i++) {
@@ -314,6 +328,65 @@ function Read-Groups {
     return , $groups.ToArray()
 }
 
+# ----- Where things go -----
+
+# The contacts folder of the chosen account (data file), or of the default one.
+function Get-ContactsFolder($storeId) {
+    if ($storeId) {
+        foreach ($st in $script:ns.Stores) {
+            if ($st.StoreID -eq $storeId) {
+                return @($st.GetDefaultFolder(10), $st.GetDefaultFolder(3)) # contacts, deleted items
+            }
+        }
+        throw "The Outlook account chosen in Mosaiq Studio is no longer there. Choose another under Mail apps."
+    }
+    return @($script:ns.GetDefaultFolder(10), $script:ns.GetDefaultFolder(3))
+}
+
+# Every account and data file with a contacts folder, for the choice in Mosaiq Studio.
+function Read-Stores {
+    $out = [System.Collections.Generic.List[object]]::new()
+    $defaultId = ''
+    try { $defaultId = $script:ns.DefaultStore.StoreID } catch { }
+    foreach ($st in $script:ns.Stores) {
+        try {
+            $f = $st.GetDefaultFolder(10)
+            if ($null -eq $f) { continue }
+            $out.Add([ordered]@{ id = [string]$st.StoreID; name = [string]$st.DisplayName; isDefault = ($st.StoreID -eq $defaultId); exchange = ($st.ExchangeStoreType -ne 3) })
+        } catch { }
+    }
+    return , $out.ToArray()
+}
+
+# Our items in a folder: groups by list id (parts kept together), contacts by contact id.
+function Find-Ours($f, $groups, $people) {
+    if ($null -eq $f) { return }
+    $items = @()
+    foreach ($it in $f.Items) { $items += $it }
+    foreach ($it in $items) {
+        if ($it.Class -eq 69) { # olDistributionList
+            $key = Get-Prop $it 'MosaiqId'
+            if (-not $key) { continue }
+            if (-not $groups.ContainsKey($key)) { $groups[$key] = [System.Collections.Generic.List[object]]::new() }
+            $groups[$key].Add($it)
+        } elseif ($it.Class -eq 40) { # olContact
+            $key = Get-Prop $it 'MosaiqContact'
+            if ($key) { $people[$key] = $it }
+        }
+    }
+}
+
+# Outlook's master list of categories: one per list, in the list's colour. A category that is already
+# there (one of your own, or made before) keeps its colour.
+function Ensure-Categories($groups) {
+    foreach ($g in $groups) {
+        if (-not $g.category) { continue }
+        $found = $null
+        foreach ($c in $script:ns.Categories) { if ($c.Name -eq $g.category) { $found = $c; break } }
+        if (-not $found) { try { [void]$script:ns.Categories.Add([string]$g.category, [int]$g.color) } catch { } }
+    }
+}
+
 # Outlook turns calls away while it is busy (starting up, a dialog open): RPC_E_CALL_REJECTED.
 # This COM message filter makes every such call wait and try again, for up to a minute.
 function Register-RetryFilter {
@@ -375,49 +448,96 @@ try {
         Finish
     }
     $script:ns = $ol.GetNamespace('MAPI')
-    $contactsFolder = $ns.GetDefaultFolder(10) # olFolderContacts
-    $script:deletedItems = $ns.GetDefaultFolder(3) # olFolderDeletedItems
-    $script:folder = $null
-    foreach ($f in $contactsFolder.Folders) {
-        if ($f.Name -eq $job.folderName) { $script:folder = $f; break }
-    }
 
     if ($job.mode -eq 'read') {
         $result.groups = Read-Groups
         Finish
     }
+    if ($job.mode -eq 'stores') {
+        $result.stores = Read-Stores
+        Finish
+    }
+
+    $pair = Get-ContactsFolder ([string]$job.storeId)
+    $contactsFolder = $pair[0]
+    $script:deletedItems = $pair[1]
+    $sub = $null
+    foreach ($f in $contactsFolder.Folders) {
+        if ($f.Name -eq $job.folderName) { $sub = $f; break }
+    }
 
     if ($job.mode -eq 'remove') {
-        if ($folder) {
-            $folder.Delete()
-            $result.removed = 1
+        # Our groups and contacts in the main Contacts folder, then the Mosaiq Studio folder itself.
+        $groups = @{}; $people = @{}
+        Find-Ours $contactsFolder $groups $people
+        foreach ($key in @($groups.Keys)) { foreach ($p in $groups[$key]) { Remove-Group $p $key }; $result.removed++ }
+        foreach ($key in @($people.Keys)) { Remove-ForGood $people[$key] 'MosaiqContact' $key 'IPM.Contact' }
+        if ($sub) {
+            $sub.Delete()
+            $result.removed++
         }
         Finish
     }
 
-    if (-not $folder) {
-        $script:folder = $contactsFolder.Folders.Add($job.folderName, 10)
-    }
-    try { $folder.ShowAsOutlookAB = $true } catch { }
+    # Where groups and people go: "own" (both in the Mosaiq Studio folder), "groups-main" (groups in
+    # Contacts, people in the Mosaiq Studio folder) or "main" (both in Contacts).
+    $layout = [string]$job.layout
+    if (-not $layout) { $layout = 'own' }
+    if ($layout -ne 'main' -and -not $sub) { $sub = $contactsFolder.Folders.Add($job.folderName, 10) }
+    $script:groupFolder = if ($layout -eq 'own') { $sub } else { $contactsFolder }
+    $script:peopleFolder = if ($layout -eq 'main') { $contactsFolder } else { $sub }
+    try { if ($sub) { $sub.ShowAsOutlookAB = $true } } catch { }
+    $script:useCategories = [bool]$job.categories
+    $script:catSeparator = (Get-Culture).TextInfo.ListSeparator + ' '
+    if ($script:useCategories) { Ensure-Categories @($job.groups) }
 
-    # What is there now: our groups by list id (parts in order), our contacts by contact id.
+    # What is there now, in either place: after a change of layout, items are moved where they now
+    # belong (the same items, so Outlook's search doesn't fill up with deleted copies).
     $existing = @{}
     $people = @{}
-    $items = @()
-    foreach ($it in $folder.Items) { $items += $it }
-    foreach ($it in $items) {
-        if ($it.Class -eq 69) { # olDistributionList
-            $key = Get-Prop $it 'MosaiqId'
-            if (-not $key) { continue }
-            if (-not $existing.ContainsKey($key)) { $existing[$key] = [System.Collections.Generic.List[object]]::new() }
-            $existing[$key].Add($it)
-        } elseif ($it.Class -eq 40) { # olContact
-            $key = Get-Prop $it 'MosaiqContact'
-            if ($key) { $people[$key] = $it }
+    Find-Ours $contactsFolder $existing $people
+    Find-Ours $sub $existing $people
+    $moved = $false
+    foreach ($key in @($existing.Keys)) {
+        foreach ($p in @($existing[$key])) {
+            if ($p.Parent.EntryID -ne $script:groupFolder.EntryID) { [void]$p.Move($script:groupFolder); $moved = $true; $result.moved++ }
+        }
+    }
+    foreach ($key in @($people.Keys)) {
+        if ($people[$key].Parent.EntryID -ne $script:peopleFolder.EntryID) { [void]$people[$key].Move($script:peopleFolder); $moved = $true; $result.moved++ }
+    }
+    # A moved contact has a new id: every group is written again so its members point at the right place.
+    $script:rebindAll = $moved
+    if ($moved) {
+        $existing = @{}
+        $people = @{}
+        Find-Ours $script:groupFolder $existing $people
+        if ($script:peopleFolder.EntryID -ne $script:groupFolder.EntryID) { Find-Ours $script:peopleFolder $existing $people }
+    }
+    # The Mosaiq Studio folder isn't needed when everything is in Contacts: it goes once it's empty.
+    if ($layout -eq 'main' -and $sub -and $sub.Items.Count -eq 0) {
+        try { $sub.Delete() } catch { }
+    }
+    # An emptied Mosaiq Studio folder in Deleted Items (from the line above, now or in an earlier sync) goes
+    # for good. One that still holds something (after "Remove from Outlook") is left to be recovered.
+    try {
+        foreach ($f in @($script:deletedItems.Folders)) {
+            if ($f.Name -eq $job.folderName -and $f.Items.Count -eq 0 -and $f.Folders.Count -eq 0) { $f.Delete() }
+        }
+    } catch { }
+
+    # Contacts of your own in the people folder, by address: used instead of adding the same person again.
+    $own = @{}
+    if ($layout -eq 'main') {
+        foreach ($c in @($contactsFolder.Items.Restrict("[MessageClass] = 'IPM.Contact'"))) {
+            if (-not (Get-Prop $c 'MosaiqContact')) {
+                foreach ($addr in @($c.Email1Address, $c.Email2Address, $c.Email3Address)) { if ($addr -and $addr -match '@') { $own[$addr.ToLowerInvariant()] = $true } }
+            }
         }
     }
 
-    $goneContacts = Sync-Contacts @($job.contacts) $people
+    $script:rebind = @{}
+    $goneContacts = Sync-Contacts @($job.contacts) $people $own
     $script:entries = Get-Entries
 
     $wanted = @{}
@@ -431,6 +551,8 @@ try {
         foreach ($p in $sorted) {
             if ((Get-Prop $p 'MosaiqHash') -ne $g.hash -or [int](Get-Prop $p 'MosaiqParts') -ne $sorted.Count) { $same = $false }
         }
+        # Contacts moved, added or swapped for your own: the group is written again to point at them.
+        if ($same -and ($script:rebindAll -or @($g.members | Where-Object { $script:rebind.ContainsKey($_.email.ToLowerInvariant()) }).Count -gt 0)) { $same = $false }
         # Changed by hand in Outlook (renamed, members added or removed)? Then it is written again.
         if ($same -and $sorted.Count -eq 1 -and ($sorted[0].DLName -ne $g.name -or $sorted[0].MemberCount -ne @($g.members).Count)) { $same = $false }
         if ($same) {

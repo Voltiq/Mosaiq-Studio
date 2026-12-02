@@ -93,22 +93,22 @@ async fn outlook_status() -> Result<outlook::Status, String> {
 }
 
 #[tauri::command]
-async fn outlook_sync(app: tauri::AppHandle) -> Result<outlook::Report, String> {
+async fn outlook_sync(app: tauri::AppHandle, options: outlook::Options) -> Result<outlook::Report, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<App>();
         let _one = state.outlook.lock().map_err(|e| e.to_string())?;
-        outlook::sync(&lists(&state, None))
+        outlook::sync(&lists(&state, None), &options)
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn outlook_remove(app: tauri::AppHandle) -> Result<outlook::Report, String> {
+async fn outlook_remove(app: tauri::AppHandle, options: outlook::Options) -> Result<outlook::Report, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<App>();
         let _one = state.outlook.lock().map_err(|e| e.to_string())?;
-        outlook::remove()
+        outlook::remove(&options)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -120,6 +120,17 @@ async fn outlook_groups(app: tauri::AppHandle) -> Result<Vec<model::SourceGroup>
         let state = app.state::<App>();
         let _one = state.outlook.lock().map_err(|e| e.to_string())?;
         outlook::read_groups()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn outlook_stores(app: tauri::AppHandle) -> Result<Vec<outlook::Store>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<App>();
+        let _one = state.outlook.lock().map_err(|e| e.to_string())?;
+        outlook::stores()
     })
     .await
     .map_err(|e| e.to_string())?
@@ -158,6 +169,7 @@ pub fn run() {
             outlook_sync,
             outlook_remove,
             outlook_groups,
+            outlook_stores,
             thunderbird_groups,
         ])
         .run(tauri::generate_context!())

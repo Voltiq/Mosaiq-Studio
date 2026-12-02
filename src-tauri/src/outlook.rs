@@ -36,6 +36,33 @@ pub struct Report {
     pub skipped: Vec<String>,
     /// From "read": the contact groups found in Outlook.
     pub groups: Vec<SourceGroup>,
+    /// From "stores": the accounts and data files with a contacts folder.
+    pub stores: Vec<Store>,
+    /// Groups and contacts moved to where the layout now puts them.
+    pub moved: usize,
+}
+
+/// An Outlook account or data file the lists can go into.
+#[derive(Debug, Serialize, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Store {
+    pub id: String,
+    pub name: String,
+    pub is_default: bool,
+    pub exchange: bool,
+}
+
+/// How the lists are written into Outlook (Mail apps › Outlook in the app).
+#[derive(Debug, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Options {
+    /// The account / data file; empty for the default one.
+    pub store_id: String,
+    /// "own": everything in the Mosaiq Studio folder; "groups-main": groups in Contacts, people in the
+    /// Mosaiq Studio folder; "main": everything in Contacts.
+    pub layout: String,
+    /// A category per list, in its colour, on its group and on its people.
+    pub categories: bool,
 }
 
 #[derive(Serialize)]
@@ -43,6 +70,9 @@ pub struct Report {
 struct Job<'a> {
     mode: &'a str,
     folder_name: &'a str,
+    store_id: &'a str,
+    layout: &'a str,
+    categories: bool,
     contacts: Vec<Person>,
     groups: Vec<Group>,
 }
@@ -53,6 +83,8 @@ struct Person {
     key: String,
     name: String,
     email: String,
+    /// The names of the lists they're in (their categories, when those are on).
+    categories: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -61,7 +93,26 @@ struct Group {
     name: String,
     body: String,
     hash: String,
+    /// The list's category: its name, in `color`.
+    category: String,
+    color: u8,
     members: Vec<GroupMember>,
+}
+
+/// Outlook's category colour (OlCategoryColor) closest to a list's colour tag.
+pub fn category_color(tag: &str) -> u8 {
+    match tag {
+        "red" => 1,
+        "orange" => 2,
+        "yellow" => 4,
+        "green" => 5,
+        "teal" => 6,
+        "blue" => 8,
+        "violet" => 9,
+        "pink" => 10,
+        "gray" => 13,
+        _ => 9,
+    }
 }
 
 #[derive(Serialize)]
@@ -71,7 +122,7 @@ struct GroupMember {
 }
 
 /// What Outlook gets for each list: members once each, and a hash that changes when anything Outlook shows changes.
-fn groups(lists: &[Resolved]) -> Vec<Group> {
+fn groups(lists: &[Resolved], categories: bool) -> Vec<Group> {
     lists
         .iter()
         .map(|l| {
@@ -83,26 +134,42 @@ fn groups(lists: &[Resolved]) -> Vec<Group> {
                 .map(|m| GroupMember { name: m.name.clone(), email: m.email.clone() })
                 .collect();
             // v2: members point at contacts in the folder (v1 groups had typed-in addresses, which the new Outlook shows as empty).
+            let color = category_color(&l.color);
+            let color_text = color.to_string();
             let mut parts: Vec<&str> = vec!["v2", &l.name, &l.description];
+            if categories {
+                parts.push("categories");
+                parts.push(&color_text);
+            }
             for m in &members {
                 parts.push(&m.name);
                 parts.push(&m.email);
             }
             let hash = fnv(&parts);
-            Group { key: l.id.clone(), name: if l.name.is_empty() { "List".into() } else { l.name.clone() }, body: l.description.clone(), hash, members }
+            let name = if l.name.is_empty() { "List".to_string() } else { l.name.clone() };
+            Group { key: l.id.clone(), category: name.clone(), name, body: l.description.clone(), hash, color, members }
         })
         .collect()
 }
 
 /// Everyone in any list, once per address (the first contact with it wins), in list order.
 fn people(lists: &[Resolved]) -> Vec<Person> {
-    let mut seen = std::collections::HashSet::new();
-    lists
-        .iter()
-        .flat_map(|l| l.members.iter())
-        .filter(|m| seen.insert(m.email.to_lowercase()))
-        .map(|m| Person { key: m.id.clone(), name: m.name.clone(), email: m.email.clone() })
-        .collect()
+    let mut order: Vec<Person> = Vec::new();
+    let mut at: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for l in lists {
+        let name = if l.name.is_empty() { "List".to_string() } else { l.name.clone() };
+        for m in &l.members {
+            let key = m.email.to_lowercase();
+            let i = *at.entry(key).or_insert_with(|| {
+                order.push(Person { key: m.id.clone(), name: m.name.clone(), email: m.email.clone(), categories: Vec::new() });
+                order.len() - 1
+            });
+            if !order[i].categories.contains(&name) {
+                order[i].categories.push(name.clone());
+            }
+        }
+    }
+    order
 }
 
 #[cfg(windows)]
@@ -130,12 +197,24 @@ pub fn status() -> Status {
 }
 
 #[cfg(windows)]
-fn run(mode: &str, lists: &[Resolved]) -> Result<Report, String> {
+fn run(mode: &str, lists: &[Resolved], options: &Options) -> Result<Report, String> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-    let job = Job { mode, folder_name: FOLDER, contacts: people(lists), groups: groups(lists) };
+    let layout = match options.layout.as_str() {
+        "groups-main" | "main" => options.layout.as_str(),
+        _ => "own",
+    };
+    let job = Job {
+        mode,
+        folder_name: FOLDER,
+        store_id: &options.store_id,
+        layout,
+        categories: options.categories,
+        contacts: people(lists),
+        groups: groups(lists, options.categories),
+    };
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("mosaiq-studio-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -179,19 +258,27 @@ fn run(mode: &str, lists: &[Resolved]) -> Result<Report, String> {
 }
 
 #[cfg(not(windows))]
-fn run(_mode: &str, _lists: &[Resolved]) -> Result<Report, String> {
+fn run(_mode: &str, _lists: &[Resolved], _options: &Options) -> Result<Report, String> {
     Err("Outlook can only be synced on Windows.".into())
 }
 
-pub fn sync(lists: &[Resolved]) -> Result<Report, String> {
+pub fn sync(lists: &[Resolved], options: &Options) -> Result<Report, String> {
     if !status().installed {
         return Err("Outlook (classic) isn't installed on this PC.".into());
     }
-    run("sync", lists)
+    run("sync", lists, options)
 }
 
-pub fn remove() -> Result<Report, String> {
-    run("remove", &[])
+pub fn remove(options: &Options) -> Result<Report, String> {
+    run("remove", &[], options)
+}
+
+/// The accounts and data files the lists can go into.
+pub fn stores() -> Result<Vec<Store>, String> {
+    if !status().installed {
+        return Err("Outlook (classic) isn't installed on this PC.".into());
+    }
+    run("stores", &[], &Options::default()).map(|r| r.stores)
 }
 
 /// Every contact group in Outlook (all accounts and contact folders) other than Mosaiq Studio's own, to import.
@@ -199,7 +286,7 @@ pub fn read_groups() -> Result<Vec<SourceGroup>, String> {
     if !status().installed {
         return Err("Outlook (classic) isn't installed on this PC.".into());
     }
-    run("read", &[]).map(|r| r.groups)
+    run("read", &[], &Options::default()).map(|r| r.groups)
 }
 
 #[cfg(test)]
@@ -218,23 +305,36 @@ mod tests {
     #[test]
     fn groups_dedupe_and_hash_contents() {
         let m = |e: &str| Member { id: e.into(), email: e.into(), name: "".into() };
-        let a = Resolved { id: "l".into(), name: "A".into(), description: "".into(), members: vec![m("x@y.de"), m("X@y.de"), m("z@y.de")] };
-        let g = groups(std::slice::from_ref(&a));
+        let a = Resolved { id: "l".into(), name: "A".into(), description: "".into(), color: String::new(), members: vec![m("x@y.de"), m("X@y.de"), m("z@y.de")] };
+        let g = groups(std::slice::from_ref(&a), false);
         assert_eq!(g[0].members.len(), 2);
         let mut b = a.clone();
         b.name = "B".into();
-        assert_ne!(groups(&[b])[0].hash, g[0].hash);
-        assert_eq!(groups(&[a])[0].hash, g[0].hash);
+        assert_ne!(groups(&[b], false)[0].hash, g[0].hash);
+        assert_eq!(groups(&[a], false)[0].hash, g[0].hash);
     }
 
     #[test]
     fn people_once_per_address() {
         let m = |id: &str, e: &str| Member { id: id.into(), email: e.into(), name: id.into() };
         let lists = vec![
-            Resolved { id: "a".into(), name: "A".into(), description: "".into(), members: vec![m("1", "x@y.de"), m("2", "z@y.de")] },
-            Resolved { id: "b".into(), name: "B".into(), description: "".into(), members: vec![m("3", "X@y.de"), m("1", "x@y.de")] },
+            Resolved { id: "a".into(), name: "A".into(), description: "".into(), color: String::new(), members: vec![m("1", "x@y.de"), m("2", "z@y.de")] },
+            Resolved { id: "b".into(), name: "B".into(), description: "".into(), color: String::new(), members: vec![m("3", "X@y.de"), m("1", "x@y.de")] },
         ];
         let p = people(&lists);
         assert_eq!(p.iter().map(|p| p.key.as_str()).collect::<Vec<_>>(), vec!["1", "2"]);
+        assert_eq!(p[0].categories, vec!["A", "B"]);
+        assert_eq!(p[1].categories, vec!["A"]);
+    }
+
+    #[test]
+    fn categories_change_the_hash_and_carry_the_colour() {
+        let l = Resolved { id: "l".into(), name: "Team".into(), description: "".into(), color: "teal".into(), members: vec![] };
+        let off = groups(std::slice::from_ref(&l), false);
+        let on = groups(std::slice::from_ref(&l), true);
+        assert_ne!(off[0].hash, on[0].hash);
+        assert_eq!(on[0].category, "Team");
+        assert_eq!(on[0].color, 6);
+        assert_eq!(category_color("nonsense"), 9);
     }
 }

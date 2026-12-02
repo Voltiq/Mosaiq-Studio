@@ -444,7 +444,7 @@ mod tests {
         // A book the way Thunderbird writes it: one card with only a vCard, one with fields.
         let anna = crate::model::Member { id: "c1".into(), email: "anna@x.de".into(), name: "Anna Müller".into() };
         let ben = crate::model::Member { id: "c2".into(), email: "ben@x.de".into(), name: "Ben".into() };
-        let lists = vec![Resolved { id: "l1".into(), name: "Vorstand".into(), description: "".into(), members: vec![anna, ben] }];
+        let lists = vec![Resolved { id: "l1".into(), name: "Vorstand".into(), description: "".into(), color: String::new(), members: vec![anna, ben] }];
         write_book(&dir.path().join("abook-1.sqlite"), &lists).unwrap();
         {
             let conn = Connection::open(dir.path().join("abook-1.sqlite")).unwrap();
@@ -492,8 +492,8 @@ mod tests {
         let anna = Member { id: "c1".into(), email: "anna@x.de".into(), name: "Anna Müller".into() };
         let ben = Member { id: "c2".into(), email: "ben@x.de".into(), name: "".into() };
         let lists = vec![
-            Resolved { id: "l1".into(), name: "Team; Nord".into(), description: "d".into(), members: vec![anna.clone(), ben] },
-            Resolved { id: "l2".into(), name: "Team, Nord".into(), description: "".into(), members: vec![anna] },
+            Resolved { id: "l1".into(), name: "Team; Nord".into(), description: "d".into(), color: String::new(), members: vec![anna.clone(), ben] },
+            Resolved { id: "l2".into(), name: "Team, Nord".into(), description: "".into(), color: String::new(), members: vec![anna] },
         ];
         register(dir.path()).unwrap();
         register(dir.path()).unwrap();
