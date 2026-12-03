@@ -2,7 +2,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { te } from "./i18n";
-import type { ExportFormat, ImportFile, Library, Loaded, OlOptions, OlReport, OlStatus, OlStore, SourceGroup, TbReport, TbStatus } from "./types";
+import type { DavStatus, ExportFormat, ImportFile, Library, Loaded, OlOptions, OlReport, OlStatus, OlStore, SourceGroup, TbReport, TbStatus } from "./types";
 
 export const loadLibrary = () => invoke<Loaded>("load_library");
 export const saveLibrary = (library: Library) => invoke<void>("save_library", { library });
@@ -23,6 +23,10 @@ export const outlookStores = () => invoke<OlStore[]>("outlook_stores");
 export const outlookGroups = () => invoke<SourceGroup[]>("outlook_groups");
 /** Every mailing list in every Thunderbird address book other than Mosaiq Studio's own. */
 export const thunderbirdGroups = () => invoke<SourceGroup[]>("thunderbird_groups");
+/** The CardDAV address book on this PC: whether it runs, where, and its password. */
+export const carddavStatus = () => invoke<DavStatus>("carddav_status");
+export const carddavConfigure = (enabled: boolean, port: number, perList: boolean) => invoke<DavStatus>("carddav_configure", { enabled, port, perList });
+export const carddavNewPassword = () => invoke<DavStatus>("carddav_new_password");
 
 /** An error from Rust or the browser, as a sentence in the interface's language. */
 export function errorText(e: unknown): string {

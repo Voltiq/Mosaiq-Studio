@@ -82,6 +82,21 @@ export function installMockBackend() {
   let nextCb = 1;
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let tbConnected = false;
+  let dav = {
+    enabled: false,
+    running: false,
+    port: 37455,
+    url: "http://127.0.0.1:37455/",
+    username: "mosaiq",
+    password: "k7m2p-x9wqa-h3tne-v8rbd",
+    perList: false,
+    error: null as string | null,
+    lastSeen: null as number | null,
+    lastClient: null as string | null,
+    books: 1,
+    people: 0,
+  };
+  const davNow = () => ({ ...dav, people: library.contacts.length, books: 1 + (dav.perList ? library.lists.length : 0) });
 
   const handlers: Record<string, (args: any) => unknown> = {
     load_library: () => ({ library, warning: null, folder: "C:\\Users\\Alex\\AppData\\Roaming\\com.volti.mosaiq-studio" }),
@@ -196,6 +211,19 @@ export function installMockBackend() {
     },
     thunderbird_disconnect: () => {
       throw "Close Thunderbird first, then try again.";
+    },
+    carddav_status: () => davNow(),
+    carddav_configure: async ({ enabled, port, perList }) => {
+      await wait(250);
+      if (port < 1024) throw "Choose a port from 1024 to 65535.";
+      dav = { ...dav, enabled, port, perList, running: enabled, url: `http://127.0.0.1:${port}/`, error: port === 8080 ? "Port 8080 is already used by another program. Choose another port." : null };
+      if (port === 8080) dav.running = false;
+      if (enabled && !dav.lastSeen) dav = { ...dav, lastSeen: Date.now() - 90e3, lastClient: "Thunderbird" };
+      return davNow();
+    },
+    carddav_new_password: () => {
+      dav = { ...dav, password: "r4t8c-m2zqe-w7kpa-n3yhd" };
+      return davNow();
     },
     "plugin:app|version": () => "1.0.0",
     "plugin:updater|check": () => null,

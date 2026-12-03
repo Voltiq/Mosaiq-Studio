@@ -117,6 +117,24 @@ export interface OlReport {
   moved: number;
 }
 
+/** The CardDAV server on this PC. */
+export interface DavStatus {
+  enabled: boolean;
+  running: boolean;
+  port: number;
+  url: string;
+  username: string;
+  password: string;
+  /** One address book per list as well. */
+  perList: boolean;
+  error: string | null;
+  /** When a mail app last asked, and which one. */
+  lastSeen: number | null;
+  lastClient: string | null;
+  books: number;
+  people: number;
+}
+
 export type ExportFormat = "xlsx" | "csv" | "google" | "outlook" | "vcard3" | "vcard4" | "ldif";
 
 export type ThemePreference = "light" | "dark" | "system";

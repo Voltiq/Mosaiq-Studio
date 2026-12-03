@@ -83,9 +83,11 @@ and 9 ms per keystroke in the add field; pasting 10,000 addresses at once parses
       its people)
 
 ## v1.3 — Live sync for every app (CardDAV)
-- [ ] Built-in CardDAV server on this PC (localhost) with one address book: Thunderbird, eM Client,
-      Apple Contacts and others subscribe once and see changes live, without a restart
-- [ ] Groups as vCard 4 `KIND:group`, with Apple's group extension where needed
+- [x] Built-in CardDAV server on this PC (127.0.0.1 only, password, read-only) with one address book:
+      Thunderbird, eM Client, Evolution and Outlook with CalDav Synchronizer subscribe once and see changes
+      live, without a restart
+- [x] Groups as vCard 4 `KIND:group`, with Apple's group extension (vCard 3.0) where needed
+- [x] One address book per list as well, for apps without group support (Thunderbird's CardDAV)
 
 ## v1.4 — Cloud mail
 - [ ] Gmail / Google Contacts: labels through the Google People API (sign in once)

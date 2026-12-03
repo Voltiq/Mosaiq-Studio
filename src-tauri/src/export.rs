@@ -59,7 +59,7 @@ pub fn csv_lists(lists: &[Resolved]) -> String {
 }
 
 /// Every person once, with the names of the lists they're in.
-fn people(lists: &[Resolved]) -> Vec<(Member, Vec<String>)> {
+pub fn people(lists: &[Resolved]) -> Vec<(Member, Vec<String>)> {
     let mut by_email: BTreeMap<String, (Member, Vec<String>)> = BTreeMap::new();
     let mut order: Vec<String> = Vec::new();
     for l in lists {
@@ -103,47 +103,71 @@ fn card_line(out: &mut String, line: &str) {
 }
 
 pub fn vcard(lists: &[Resolved], version: u8) -> String {
+    let lists = canonical(lists);
     let mut out = String::new();
-    for (m, names) in people(lists) {
-        let (first, last) = split_name(&m.name);
-        card_line(&mut out, "BEGIN:VCARD");
-        card_line(&mut out, &format!("VERSION:{version}.0"));
-        card_line(&mut out, &format!("UID:{}", uid(&m.id)));
-        card_line(&mut out, &format!("FN:{}", vcard_escape(if m.name.is_empty() { &m.email } else { &m.name })));
-        card_line(&mut out, &format!("N:{};{};;;", vcard_escape(&last), vcard_escape(&first)));
-        card_line(
-            &mut out,
-            &if version == 3 { format!("EMAIL;TYPE=INTERNET:{}", m.email) } else { format!("EMAIL:{}", m.email) },
-        );
-        card_line(&mut out, &format!("CATEGORIES:{}", names.iter().map(|n| vcard_escape(n)).collect::<Vec<_>>().join(",")));
-        card_line(&mut out, "END:VCARD");
+    for (m, names) in people(&lists) {
+        out += &person_card(&m, &names, version);
     }
-    for l in lists {
-        card_line(&mut out, "BEGIN:VCARD");
-        card_line(&mut out, &format!("VERSION:{version}.0"));
-        card_line(&mut out, &format!("UID:{}", uid(&l.id)));
-        card_line(&mut out, &format!("FN:{}", vcard_escape(&l.name)));
-        card_line(&mut out, &format!("N:{};;;;", vcard_escape(&l.name)));
-        if version == 3 {
-            card_line(&mut out, "X-ADDRESSBOOKSERVER-KIND:group");
-        } else {
-            card_line(&mut out, "KIND:group");
-        }
-        if !l.description.is_empty() {
-            card_line(&mut out, &format!("NOTE:{}", vcard_escape(&l.description)));
-        }
-        let mut seen = HashSet::new();
-        for m in l.members.iter().filter(|m| seen.insert(m.email.to_lowercase())) {
-            let key = if version == 3 { "X-ADDRESSBOOKSERVER-MEMBER" } else { "MEMBER" };
-            card_line(&mut out, &format!("{key}:urn:uuid:{}", uid(&m.id)));
-        }
-        card_line(&mut out, "END:VCARD");
+    for l in &lists {
+        out += &group_card(l, version);
     }
     out
 }
 
+/// The lists with each address's members pointing at one id, the one its person card gets,
+/// so a group never names a card that isn't there.
+pub fn canonical(lists: &[Resolved]) -> Vec<Resolved> {
+    let mut first: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut out = lists.to_vec();
+    for l in &mut out {
+        for m in &mut l.members {
+            m.id = first.entry(m.email.to_lowercase()).or_insert_with(|| m.id.clone()).clone();
+        }
+    }
+    out
+}
+
+/// One person as a vCard 3.0 or 4.0, with the lists they're in as CATEGORIES.
+pub fn person_card(m: &Member, lists: &[String], version: u8) -> String {
+    let mut out = String::new();
+    let (first, last) = split_name(&m.name);
+    card_line(&mut out, "BEGIN:VCARD");
+    card_line(&mut out, &format!("VERSION:{version}.0"));
+    card_line(&mut out, &format!("UID:{}", uid(&m.id)));
+    card_line(&mut out, &format!("FN:{}", vcard_escape(if m.name.is_empty() { &m.email } else { &m.name })));
+    card_line(&mut out, &format!("N:{};{};;;", vcard_escape(&last), vcard_escape(&first)));
+    card_line(&mut out, &if version == 3 { format!("EMAIL;TYPE=INTERNET:{}", m.email) } else { format!("EMAIL:{}", m.email) });
+    if !lists.is_empty() {
+        card_line(&mut out, &format!("CATEGORIES:{}", lists.iter().map(|n| vcard_escape(n)).collect::<Vec<_>>().join(",")));
+    }
+    card_line(&mut out, "END:VCARD");
+    out
+}
+
+/// A list as a group card: vCard 4.0 `KIND:group` with `MEMBER`, or in vCard 3.0 Apple's
+/// `X-ADDRESSBOOKSERVER-KIND` / `-MEMBER`, which Apple Contacts, eM Client and DAVx5 read.
+pub fn group_card(l: &Resolved, version: u8) -> String {
+    let mut out = String::new();
+    card_line(&mut out, "BEGIN:VCARD");
+    card_line(&mut out, &format!("VERSION:{version}.0"));
+    card_line(&mut out, &format!("UID:{}", uid(&l.id)));
+    card_line(&mut out, &format!("FN:{}", vcard_escape(&l.name)));
+    card_line(&mut out, &format!("N:{};;;;", vcard_escape(&l.name)));
+    card_line(&mut out, if version == 3 { "X-ADDRESSBOOKSERVER-KIND:group" } else { "KIND:group" });
+    if !l.description.is_empty() {
+        card_line(&mut out, &format!("NOTE:{}", vcard_escape(&l.description)));
+    }
+    let mut seen = HashSet::new();
+    for m in l.members.iter().filter(|m| seen.insert(m.email.to_lowercase())) {
+        let key = if version == 3 { "X-ADDRESSBOOKSERVER-MEMBER" } else { "MEMBER" };
+        card_line(&mut out, &format!("{key}:urn:uuid:{}", uid(&m.id)));
+    }
+    card_line(&mut out, "END:VCARD");
+    out
+}
+
 /// Our ids are UUIDs already; anything else is made into one so other apps accept it.
-fn uid(id: &str) -> String {
+pub fn uid(id: &str) -> String {
     let hex: String = id.chars().filter(|c| c.is_ascii_hexdigit()).collect();
     if hex.len() == 32 {
         format!("{}-{}-{}-{}-{}", &hex[0..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..32]).to_lowercase()
@@ -279,7 +303,7 @@ mod tests {
     fn vcard_groups() {
         let s = vcard(&lists(), 4);
         assert!(s.contains("UID:0f8fad5b-d9cb-469f-a165-70867728950e"));
-        assert!(s.contains("KIND:group\r\nNOTE:Alle\r\nMEMBER:urn:uuid:0f8fad5b"));
+        assert!(s.contains("KIND:group\r\nNOTE:Alle\r\nMEMBER:urn:uuid:0f8fad5b"), "{s}");
         assert!(s.contains("FN:Team\\, Nord"));
         let s3 = vcard(&lists(), 3);
         assert!(s3.contains("X-ADDRESSBOOKSERVER-KIND:group"));

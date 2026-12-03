@@ -1,5 +1,6 @@
 //! Mosaiq Studio: the Tauri commands the interface calls, and start-up.
 
+mod carddav;
 mod codec;
 mod export;
 mod import;
@@ -11,12 +12,13 @@ mod thunderbird;
 
 use model::Library;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::{Manager, State};
 
 struct App {
-    /// The library as last saved: exports and syncs read from here.
-    library: Mutex<Library>,
+    /// The library as last saved: exports, syncs and the CardDAV server read from here.
+    library: Arc<Mutex<Library>>,
+    carddav: carddav::Carddav,
     /// One sync per mail app at a time.
     outlook: Mutex<()>,
     thunderbird: Mutex<()>,
@@ -141,6 +143,21 @@ async fn thunderbird_groups() -> Result<Vec<model::SourceGroup>, String> {
     tauri::async_runtime::spawn_blocking(thunderbird::groups).await.map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+fn carddav_status(state: State<App>) -> carddav::Status {
+    state.carddav.status()
+}
+
+#[tauri::command]
+async fn carddav_configure(app: tauri::AppHandle, enabled: bool, port: u16, per_list: bool) -> Result<carddav::Status, String> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<App>().carddav.configure(enabled, port, per_list)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn carddav_new_password(state: State<App>) -> Result<carddav::Status, String> {
+    state.carddav.renew_password()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -155,7 +172,15 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .manage(App { library: Mutex::new(Library::default()), outlook: Mutex::new(()), thunderbird: Mutex::new(()) })
+        .setup(|app| {
+            // The library is read here too, so the CardDAV server can answer before the window has loaded.
+            let dir = data_dir(app.handle())?;
+            let library = Arc::new(Mutex::new(store::load(&dir).library));
+            let carddav = carddav::Carddav::new(dir, library.clone());
+            carddav.start_if_enabled();
+            app.manage(App { library, carddav, outlook: Mutex::new(()), thunderbird: Mutex::new(()) });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             load_library,
             save_library,
@@ -171,6 +196,9 @@ pub fn run() {
             outlook_groups,
             outlook_stores,
             thunderbird_groups,
+            carddav_status,
+            carddav_configure,
+            carddav_new_password,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Mosaiq Studio");

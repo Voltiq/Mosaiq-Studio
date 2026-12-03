@@ -8,6 +8,7 @@ import { loadOutlookStores, outlookOptions, refreshStatus, setOutlookPlace, setP
 import { toast } from "../lib/toast";
 import type { ExportFormat, OlLayout, OlStore } from "../lib/types";
 import { cx } from "../lib/utils";
+import { CarddavCard } from "./CarddavCard";
 import { ConfirmDialog } from "./Dialogs";
 import type { GroupSource } from "./GroupImportDialog";
 import { Toggle } from "./SettingsDialog";
@@ -349,6 +350,8 @@ export function AppsPage({ showDialog, onImportFrom }: { showDialog: (d: ReactNo
               )}
             </div>
           </section>
+
+          <CarddavCard showDialog={showDialog} />
 
           <section className="panel app-card app-others" aria-labelledby="app-others">
             <header className="app-head">

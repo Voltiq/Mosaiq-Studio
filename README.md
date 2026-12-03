@@ -48,6 +48,8 @@ protected your PC": choose **More info › Run anyway**.
   for one contact group are split into parts.
 - **Thunderbird**: a "Mosaiq Studio" address book with one mailing list per list, in the profiles you
   choose. It is read-only in Thunderbird, so your lists are only edited in one place.
+- **Live address book (CardDAV)** for Thunderbird, eM Client, Evolution, and Outlook with CalDav
+  Synchronizer: add it once, and every change reaches the app by itself, lists included as contact groups.
 - **Kept up to date by themselves**: switch an app on under **Mail apps**, and every change is synced a few
   seconds later.
 - **Every other mail app**: export for Gmail / Google Contacts (each list becomes a label), Apple Mail and
@@ -59,7 +61,8 @@ protected your PC": choose **More info › Run anyway**.
 
 Your lists stay on your PC (`%APPDATA%\com.volti.mosaiq-studio`), saved on every change, with the previous
 version and a daily copy for two weeks kept as backups. The only network request is the update check
-against this repository's releases.
+against this repository's releases; the live address book, when you switch it on, listens on this PC only
+(127.0.0.1) and asks for a password.
 
 ### How the mail apps are reached
 
@@ -74,6 +77,12 @@ against this repository's releases.
   file, `mosaiq-studio.sqlite`, and registers it in the profile's `user.js`. Thunderbird keeps address books
   in memory, so changes made while it's open show after its next start. **Remove** under Mail apps takes
   it out again (with Thunderbird closed).
+
+- **Live address book**: a small CardDAV server inside the app (RFC 6352), on `http://127.0.0.1:37455/`
+  by default. Mail apps find the address books through `/.well-known/carddav`, and notice changes through
+  each card's ETag and the book's CTag. It answers only requests addressed to this PC (so web pages can't
+  reach it) with the password shown in the app, and refuses every write. Mail apps keep their last copy
+  while Mosaiq Studio is closed.
 
 ## Build it yourself
 
@@ -101,7 +110,7 @@ Tests:
 
 ```bash
 npm test                    # interface: address parsing, lists, import mapping, every string translated
-cd src-tauri && cargo test  # Rust: Excel/CSV/vCard/LDIF import, exports, Thunderbird's address book, storage
+cd src-tauri && cargo test  # Rust: Excel/CSV/vCard/LDIF import, exports, Thunderbird's address book, CardDAV, storage
 ```
 
 ## Releasing

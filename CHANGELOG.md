@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.0 — 2026-12-03
+
+A live address book for every mail app that speaks CardDAV. Under Mail apps › Live address book.
+
+### Added
+- **Live address book (CardDAV)**: Mosaiq Studio can share your lists as an address book on this PC. Add it
+  once in Thunderbird, eM Client, Evolution or Outlook with the CalDav Synchronizer add-on, and from then on
+  every change you make here reaches the app by itself, without exporting or restarting anything. The card
+  shows the address, user name and password to enter, and which mail app last checked in.
+- **Lists as contact groups**: each list is a group card, as vCard 4.0 `KIND:group` or, for apps that ask
+  for vCard 3.0, Apple's group form. Thunderbird can't show groups from CardDAV yet, so it gets just the
+  people; switch on **One address book per list as well** to get each list as an address book of its own.
+- Only apps on this PC can reach it, and only with the password, which you can renew at any time. It is
+  read-only in the mail apps, so your lists are still edited in one place. It is off until you switch it on.
+
 ## 1.2.0 — 2026-12-02
 
 More control over where your lists go in Outlook. All of it is under Mail apps › Outlook.

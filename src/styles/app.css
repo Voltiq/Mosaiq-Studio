@@ -1419,3 +1419,68 @@
   align-items: center;
   gap: var(--space-200);
 }
+
+/* ----- The live address book (CardDAV) ----- */
+
+.app-mark.is-carddav {
+  background: linear-gradient(145deg, #2bb58a, #137a6a);
+  color: #fff;
+}
+
+.dav-creds {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-100) var(--space-150);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.dav-cred {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-100);
+  min-height: 2rem;
+}
+
+.dav-cred-label {
+  color: var(--text-subtle);
+  font-size: var(--font-size-small);
+}
+
+.dav-cred-value {
+  overflow: hidden;
+  font-family: var(--font-code);
+  font-size: var(--font-size-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: all;
+}
+
+.dav-cred-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.dav-renew .btn {
+  align-self: flex-start;
+}
+
+.dav-guides {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-075, 6px);
+  color: var(--text-subtle);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.dav-guides p {
+  margin: 0;
+}
+
+.dav-guides b {
+  color: var(--text);
+  font-weight: var(--font-weight-semibold);
+}
