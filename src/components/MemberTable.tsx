@@ -8,7 +8,12 @@ import { clamp, compareNames, cx, useRequest } from "../lib/utils";
 
 const ROW = 38;
 
-type SortKey = "added" | "name" | "email";
+type SortKey = "added" | "name" | "email" | "org";
+
+/** "Nordwind · Sales": company and department together. */
+export function orgText(c: Contact): string {
+  return [c.company, c.department].map((x) => x?.trim()).filter(Boolean).join(" · ");
+}
 
 export interface MemberTableProps {
   contacts: Contact[];
@@ -25,6 +30,10 @@ export interface MemberTableProps {
   /** Bumped to move the keyboard focus into the table. */
   focusRequest?: number;
   removeLabel: string;
+  /** Opens a person's details (company, phone…); without it, the pencil edits the name in place. */
+  onDetails?: (id: string) => void;
+  /** People come from a rule (smart list): nothing to remove by hand. */
+  readOnly?: boolean;
 }
 
 function initials(c: Contact): string {
@@ -45,7 +54,7 @@ function hue(s: string): number {
  * on screen are drawn, so ten thousand addresses scroll as smoothly as ten.
  * Click selects (Ctrl and Shift add), double-click edits, Delete removes.
  */
-export function MemberTable({ contacts, listsOf, currentList, selected, onSelect, onEdit, onRemove, onContextMenu, empty, focusRequest, removeLabel }: MemberTableProps) {
+export function MemberTable({ contacts, listsOf, currentList, selected, onSelect, onEdit, onRemove, onContextMenu, empty, focusRequest, removeLabel, onDetails, readOnly }: MemberTableProps) {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "added", desc: false });
   const [scroll, setScroll] = useState(0);
   const [height, setHeight] = useState(400);
@@ -54,14 +63,12 @@ export function MemberTable({ contacts, listsOf, currentList, selected, onSelect
   const [editing, setEditing] = useState<{ id: string; field: "name" | "email" } | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
+  const showOrg = useMemo(() => contacts.some((c) => c.company || c.department), [contacts]);
   const rows = useMemo(() => {
     if (sort.key === "added") return sort.desc ? [...contacts].reverse() : contacts;
     const key = sort.key;
-    const sorted = [...contacts].sort((a, b) => {
-      const av = key === "name" ? a.name || "￿" : a.email;
-      const bv = key === "name" ? b.name || "￿" : b.email;
-      return compareNames(av, bv);
-    });
+    const value = (c: Contact) => (key === "name" ? c.name || "￿" : key === "org" ? orgText(c) || "￿" : c.email);
+    const sorted = [...contacts].sort((a, b) => compareNames(value(a), value(b)));
     return sort.desc ? sorted.reverse() : sorted;
   }, [contacts, sort]);
 
@@ -215,7 +222,7 @@ export function MemberTable({ contacts, listsOf, currentList, selected, onSelect
   const someSelected = !allSelected && rows.some((r) => selected.has(r.id));
 
   return (
-    <div className="mt" role="grid" aria-rowcount={rows.length} aria-multiselectable="true">
+    <div className={cx("mt", showOrg && "has-org")} role="grid" aria-rowcount={rows.length} aria-multiselectable="true">
       <div className="mt-head" role="row">
         <span className="mt-check">
           <input
@@ -231,6 +238,7 @@ export function MemberTable({ contacts, listsOf, currentList, selected, onSelect
         </span>
         {header("name", t("Name"))}
         {header("email", t("Email address"))}
+        {showOrg && header("org", t("Company"))}
         <span className="mt-th is-static">{currentList ? t("Also in") : t("Lists")}</span>
         <span />
       </div>
@@ -319,6 +327,13 @@ export function MemberTable({ contacts, listsOf, currentList, selected, onSelect
                       </>
                     )}
                   </span>
+                  {showOrg && (
+                    <span className="mt-cell mt-org" onDoubleClick={() => onDetails?.(c.id)}>
+                      <span className={cx("cell-text", !orgText(c) && "muted")} data-tooltip={c.phone ? `${orgText(c)}${orgText(c) ? " · " : ""}${c.phone}` : undefined}>
+                        {orgText(c) || "—"}
+                      </span>
+                    </span>
+                  )}
                   <span className="mt-cell mt-lists">
                     {lists.slice(0, 3).map((l) => (
                       <span key={l.id} className="list-chip" data-tooltip={l.name}>
@@ -336,17 +351,19 @@ export function MemberTable({ contacts, listsOf, currentList, selected, onSelect
                     <button
                       type="button"
                       className="icon-btn icon-btn-subtle icon-btn-compact"
-                      aria-label={t("Edit")}
-                      data-tooltip={t("Edit")}
-                      data-tooltip-kbd="F2"
+                      aria-label={onDetails ? t("Details") : t("Edit")}
+                      data-tooltip={onDetails ? t("Details") : t("Edit")}
+                      data-tooltip-kbd={onDetails ? undefined : "F2"}
                       tabIndex={-1}
                       onClick={(e) => {
                         e.stopPropagation();
-                        setEditing({ id: c.id, field: "name" });
+                        if (onDetails) onDetails(c.id);
+                        else setEditing({ id: c.id, field: "name" });
                       }}
                     >
                       <Pencil size={14} aria-hidden="true" />
                     </button>
+                    {!readOnly && (
                     <button
                       type="button"
                       className="icon-btn icon-btn-subtle icon-btn-compact mt-remove"
@@ -361,6 +378,7 @@ export function MemberTable({ contacts, listsOf, currentList, selected, onSelect
                     >
                       {currentList ? <X size={15} aria-hidden="true" /> : <Trash2 size={14} aria-hidden="true" />}
                     </button>
+                    )}
                   </span>
                 </div>
               );

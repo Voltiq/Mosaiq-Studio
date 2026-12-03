@@ -26,7 +26,16 @@ function sample(): Library {
     ["Lukas Schulz", "lukas@schulz-it"],
     ["Mia Neumann", "mia.neumann@nordwind.de"],
   ];
-  const contacts = people.map(([name, email], i) => ({ id: id(i + 1), name, email }));
+  const orgs: Record<string, { company?: string; department?: string; phone?: string }> = {
+    "anna.schmidt@nordwind.de": { company: "Nordwind", department: "Sales", phone: "+49 40 1234-10" },
+    "ben.meier@nordwind.de": { company: "Nordwind", department: "IT" },
+    "elif.yilmaz@nordwind.de": { company: "Nordwind", department: "Sales" },
+    "jonas.becker@nordwind.de": { company: "Nordwind", department: "Logistics" },
+    "mia.neumann@nordwind.de": { company: "Nordwind", department: "IT" },
+    "clara@fischer-design.de": { company: "Fischer Design" },
+    "f.martin@atelier-martin.fr": { company: "Atelier Martin" },
+  };
+  const contacts = people.map(([name, email], i) => ({ id: id(i + 1), name, email, ...orgs[email] }));
   const now = Date.now();
   const list = (n: number, name: string, color: string, description: string, members: number[]) => ({
     id: id(100 + n),
@@ -45,6 +54,12 @@ function sample(): Library {
       list(2, "Customers 2026", "blue", "", [3, 4, 6, 7, 8, 9, 12, 13]),
       list(3, "Sports club board", "green", "Meets on the first Monday", [2, 11, 12, 7]),
       list(4, "Newsletter", "orange", "", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]),
+      { ...list(5, "Nordwind sales", "teal", "", [1, 5]), rule: { from: [id(101)], match: "any" as const, without: [], where: [{ field: "department" as const, op: "is" as const, value: "Sales" }] } },
+    ],
+    history: [
+      { list: id(101), time: now - 3 * 86400e3, label: "Import", added: [1, 2, 5, 10].map((n) => ({ id: id(n), name: people[n - 1][0], email: people[n - 1][1] })) },
+      { list: id(101), time: now - 86400e3, label: "Add addresses", added: [{ id: id(14), name: people[13][0], email: people[13][1] }] },
+      { list: id(101), time: now - 3600e3, label: "Remove addresses", removed: [{ id: "00000000-0000-4000-8000-000000000099", name: "Tom Krüger", email: "tom.krueger@nordwind.de" }] },
     ],
     blocked: [
       { email: "no-reply@werbung-direkt.de", added: now - 5 * 86400e3 },
@@ -211,6 +226,13 @@ export function installMockBackend() {
     },
     thunderbird_disconnect: () => {
       throw "Close Thunderbird first, then try again.";
+    },
+    check_domains: async ({ domains }: { domains: string[] }) => {
+      await wait(900);
+      return domains.map((domain) => ({
+        domain,
+        status: domain === "schulz-it" ? "missing" : domain === "correo.es" ? "noMail" : domain === "sportverein-ost.de" ? "missing" : "ok",
+      }));
     },
     carddav_status: () => davNow(),
     carddav_configure: async ({ enabled, port, perList }) => {

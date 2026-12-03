@@ -153,6 +153,24 @@ struct Card {
     group: bool,
     members: Vec<String>,
     categories: Vec<String>,
+    /// Company, department, phone, notes.
+    extra: [String; 4],
+}
+
+/// Adds the columns Company, Department, Phone and Notes to a table of Name, Email, List, but only
+/// those somebody has a value in, so files without them read as before.
+fn with_extras(mut rows: Vec<Vec<String>>, extras: Vec<[String; 4]>) -> Vec<Vec<String>> {
+    const HEADS: [&str; 4] = ["Company", "Department", "Phone", "Notes"];
+    for (i, head) in HEADS.iter().enumerate() {
+        if !extras.iter().any(|e| !e[i].is_empty()) {
+            continue;
+        }
+        rows[0].push(head.to_string());
+        for (r, row) in rows.iter_mut().skip(1).enumerate() {
+            row.push(extras.get(r).map(|e| e[i].clone()).unwrap_or_default());
+        }
+    }
+    rows
 }
 
 fn decode_qp(s: &str) -> String {
@@ -222,7 +240,7 @@ pub fn vcard(text: &str) -> Table {
         let value = if params.iter().any(|p| p.contains("QUOTED-PRINTABLE")) { decode_qp(value) } else { value.to_string() };
         match key.as_str() {
             "BEGIN" if value.eq_ignore_ascii_case("VCARD") => {
-                current = Some(Card { uid: String::new(), name: String::new(), emails: vec![], group: false, members: vec![], categories: vec![] })
+                current = Some(Card { uid: String::new(), name: String::new(), emails: vec![], group: false, members: vec![], categories: vec![], extra: Default::default() })
             }
             "END" if value.eq_ignore_ascii_case("VCARD") => {
                 if let Some(c) = current.take() {
@@ -250,6 +268,13 @@ pub fn vcard(text: &str) -> Table {
                             }
                         }
                     }
+                    "ORG" => {
+                        let parts: Vec<String> = split_unescaped(&value, ';').into_iter().map(|p| vcard_unescape(&p).trim().to_string()).collect();
+                        c.extra[0] = parts.first().cloned().unwrap_or_default();
+                        c.extra[1] = parts.get(1).cloned().unwrap_or_default();
+                    }
+                    "TEL" if c.extra[2].is_empty() => c.extra[2] = vcard_unescape(value.trim().trim_start_matches("tel:")),
+                    "NOTE" => c.extra[3] = vcard_unescape(value.trim()),
                     "KIND" | "X-ADDRESSBOOKSERVER-KIND" => c.group = value.trim().eq_ignore_ascii_case("group"),
                     "MEMBER" | "X-ADDRESSBOOKSERVER-MEMBER" => c.members.push(value.trim().to_string()),
                     "CATEGORIES" => c.categories.extend(
@@ -286,6 +311,7 @@ pub fn vcard(text: &str) -> Table {
     }
 
     let mut rows = vec![vec!["Name".to_string(), "Email".to_string(), "List".to_string()]];
+    let mut extras = Vec::new();
     for p in people {
         let Some(first) = p.emails.first() else { continue };
         let mut lists = p.categories.clone();
@@ -295,11 +321,12 @@ pub fn vcard(text: &str) -> Table {
         let mut seen = std::collections::HashSet::new();
         lists.retain(|l| seen.insert(l.to_lowercase()));
         rows.push(vec![p.name.clone(), first.clone(), lists.join("; ")]);
+        extras.push(p.extra.clone());
     }
     for (name, email, list) in extra {
         rows.push(vec![name, email, list]);
     }
-    Table { name: "vCard".into(), rows }
+    Table { name: "vCard".into(), rows: with_extras(rows, extras) }
 }
 
 // ----- LDIF -----
@@ -336,7 +363,7 @@ pub fn ldif(text: &str) -> Table {
     }
 
     let get = |r: &Vec<(String, String)>, k: &str| r.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone()).unwrap_or_default();
-    let mut people: Vec<(String, String)> = Vec::new();
+    let mut people: Vec<(String, String, [String; 4])> = Vec::new();
     let mut lists_of: HashMap<String, Vec<String>> = HashMap::new();
     let mut extra: Vec<(String, String, String)> = Vec::new();
     for r in records.iter().filter(|r| !r.is_empty()) {
@@ -358,16 +385,18 @@ pub fn ldif(text: &str) -> Table {
             if name.is_empty() {
                 name = format!("{} {}", get(r, "givenname"), get(r, "sn")).trim().to_string();
             }
-            people.push((name, mail));
+            people.push((name, mail, [get(r, "o"), get(r, "ou"), get(r, "telephonenumber"), get(r, "description")]));
         }
     }
 
     let mut rows = vec![vec!["Name".to_string(), "Email".to_string(), "List".to_string()]];
     let mut seen = std::collections::HashSet::new();
-    for (name, mail) in &people {
+    let mut extras = Vec::new();
+    for (name, mail, extra) in &people {
         let lists = lists_of.get(&mail.to_lowercase()).cloned().unwrap_or_default();
         seen.insert(mail.to_lowercase());
         rows.push(vec![name.clone(), mail.clone(), lists.join("; ")]);
+        extras.push(extra.clone());
     }
     // Group members without an entry of their own.
     for (name, mail, list) in extra {
@@ -375,7 +404,7 @@ pub fn ldif(text: &str) -> Table {
             rows.push(vec![name, mail, list]);
         }
     }
-    Table { name: "LDIF".into(), rows }
+    Table { name: "LDIF".into(), rows: with_extras(rows, extras) }
 }
 
 #[cfg(test)]

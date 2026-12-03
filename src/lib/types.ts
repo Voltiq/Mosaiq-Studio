@@ -4,6 +4,53 @@ export interface Contact {
   id: string;
   email: string;
   name: string;
+  company?: string;
+  department?: string;
+  phone?: string;
+  notes?: string;
+}
+
+/** The fields a contact has besides name and address. */
+export type ExtraField = "company" | "department" | "phone" | "notes";
+export const EXTRA_FIELDS: ExtraField[] = ["company", "department", "phone", "notes"];
+
+/** What a smart list's condition looks at. */
+export type RuleField = ExtraField | "name" | "email" | "domain";
+export type RuleOp = "is" | "isNot" | "contains" | "notContains" | "empty" | "notEmpty";
+
+export interface Condition {
+  field: RuleField;
+  op: RuleOp;
+  value: string;
+}
+
+/**
+ * A smart list: the people in `from` (any or all of those lists; everyone when empty), minus the
+ * people in `without`, who meet every condition. Kept up to date with every change.
+ */
+export interface SmartRule {
+  from: string[];
+  match: "any" | "all";
+  without: string[];
+  where: Condition[];
+}
+
+/** A person as they were when they joined or left a list. */
+export interface Snapshot {
+  id: string;
+  email: string;
+  name: string;
+}
+
+/** One change to a list's members. */
+export interface HistoryEntry {
+  list: string;
+  /** Milliseconds since 1970. */
+  time: number;
+  added?: Snapshot[];
+  removed?: Snapshot[];
+  /** What the change was called (the undo label), e.g. "Import". */
+  label?: string;
 }
 
 export interface MailList {
@@ -17,6 +64,8 @@ export interface MailList {
   /** Milliseconds since 1970. */
   created: number;
   modified: number;
+  /** Set for a smart list; its members then follow the rule. */
+  rule?: SmartRule;
 }
 
 export interface Library {
@@ -25,6 +74,8 @@ export interface Library {
   lists: MailList[];
   /** Unsubscribed: addresses, or whole domains as "@example.com", that never go into a list. */
   blocked: Blocked[];
+  /** Who joined or left each list, and when (newest last). */
+  history?: HistoryEntry[];
 }
 
 export interface Blocked {
@@ -133,6 +184,11 @@ export interface DavStatus {
   lastClient: string | null;
   books: number;
   people: number;
+}
+
+export interface DomainCheck {
+  domain: string;
+  status: "ok" | "noMail" | "missing" | "unknown";
 }
 
 export type ExportFormat = "xlsx" | "csv" | "google" | "outlook" | "vcard3" | "vcard4" | "ldif";

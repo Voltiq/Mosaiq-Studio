@@ -9,6 +9,7 @@ import {
   FileUp,
   FolderInput,
   GitCompareArrows,
+  History,
   Layers,
   Mail,
   MailPlus,
@@ -19,7 +20,10 @@ import {
   Pencil,
   Plus,
   Send,
+  ShieldCheck,
+  Sparkles,
   Trash2,
+  UserRound,
   UserMinus,
   Users,
   X,
@@ -31,12 +35,22 @@ import { apply } from "../lib/edit";
 import { t } from "../lib/i18n";
 import * as L from "../lib/library";
 import type { ListSort, Prefs } from "../lib/settings";
-import { useStore } from "../lib/store";
+import { getState, useStore } from "../lib/store";
+
+/** The library as it is now (dialogs that stay open make several changes in a row). */
+const getLibrary = () => getState().library;
 import { toast } from "../lib/toast";
 import type { Contact, MailList } from "../lib/types";
 import { compareNames, cx, MOD, useRequest } from "../lib/utils";
+import { restoreBefore } from "../lib/history";
+import { createSmartList, describe, freeze, setRule } from "../lib/smart";
 import { AddBar, type AddBarHandle } from "./AddBar";
+import { CheckDialog } from "./CheckDialog";
 import { CompareDialog } from "./CompareDialog";
+import { ContactDialog, fieldValues } from "./ContactDialog";
+import { FieldFilterButton } from "./FieldFilter";
+import { HistoryDialog } from "./HistoryDialog";
+import { SmartListDialog } from "./SmartListDialog";
 import type { GroupSource } from "./GroupImportDialog";
 import { ConfirmDialog, ListPicker } from "./Dialogs";
 import { MemberTable } from "./MemberTable";
@@ -123,6 +137,76 @@ export function ListsPage({
     setRenaming(r.id);
   }
 
+  function newSmartList() {
+    showDialog(
+      <SmartListDialog
+        library={library}
+        list={null}
+        defaultName={t("Smart list")}
+        onClose={() => showDialog(null)}
+        onSave={(name, rule) => {
+          const r = createSmartList(library, name, nextColor(library.lists.map((l) => l.color)), rule);
+          apply(r.lib, t("New smart list"));
+          setListId(r.id);
+        }}
+      />,
+    );
+  }
+
+  function editRule(l: MailList) {
+    showDialog(
+      <SmartListDialog
+        library={library}
+        list={l}
+        defaultName={l.name}
+        onClose={() => showDialog(null)}
+        onSave={(name, rule) => {
+          let next = setRule(library, l.id, rule);
+          if (name !== l.name) next = L.updateList(next, l.id, { name: L.uniqueListName(next, name, l.id) });
+          apply(next, t("Change smart list"));
+        }}
+      />,
+    );
+  }
+
+  function showHistory(l: MailList) {
+    showDialog(
+      <HistoryDialog
+        library={library}
+        list={l}
+        onClose={() => showDialog(null)}
+        onRestore={(entry) => {
+          const r = restoreBefore(library, l, entry);
+          apply(r.lib, t("Go back in history"), {
+            title: t("“{0}” is back as it was", l.name),
+            description: r.skipped ? t("{0} unsubscribed left out", r.skipped) : undefined,
+          });
+        }}
+      />,
+    );
+  }
+
+  function checkAddresses(l: MailList) {
+    const members = L.membersOf(library, l);
+    showDialog(
+      <CheckDialog
+        title={t("Check the addresses in “{0}”", l.name)}
+        contacts={members}
+        removeLabel={l.rule ? t("Remove from every list") : t("Remove from this list")}
+        onClose={() => showDialog(null)}
+        onFix={(fixes) => {
+          let next = getLibrary();
+          for (const f of fixes) next = L.editContact(next, f.id, { email: f.email }).lib;
+          apply(next, t("Correct addresses"), { title: fixes.length === 1 ? t("1 address corrected") : t("{0} addresses corrected", fixes.length) });
+        }}
+        onRemove={(ids) => {
+          const next = l.rule ? L.deleteContacts(getLibrary(), ids) : L.removeFromList(getLibrary(), l.id, ids);
+          apply(next, t("Remove addresses"), { title: ids.length === 1 ? t("1 address removed") : t("{0} addresses removed", ids.length) });
+        }}
+      />,
+    );
+  }
+
   useRequest(requests.newList, () => newList());
   useRequest(requests.listSearch, () => listSearch.current?.focus());
   useRequest(requests.rename, () => listId && setRenaming(listId));
@@ -189,12 +273,26 @@ export function ListsPage({
   }
 
   function listMenu(l: MailList, at: { x?: number; y?: number; anchor?: HTMLElement; align?: "start" | "end" }) {
+    const ordinary = library.lists.filter((x) => !x.rule && x.id !== l.id).length;
     const items: MenuItem[] = [
       { label: t("Rename"), icon: Pencil, shortcut: "F2", onSelect: () => { setListId(l.id); setRenaming(l.id); } },
+      ...(l.rule
+        ? [
+            { label: t("Edit smart list…"), icon: Sparkles, onSelect: () => editRule(l) },
+            {
+              label: t("Make it an ordinary list"),
+              icon: Layers,
+              onSelect: () => apply(freeze(library, l.id), t("Make it an ordinary list"), { title: t("“{0}” keeps its {1} people and no longer follows a rule", l.name, l.members.length) }),
+            },
+          ]
+        : []),
       { label: t("Duplicate"), icon: CopyPlus, onSelect: () => duplicate(l) },
-      { label: t("Merge into another list…"), icon: Merge, disabled: library.lists.length < 2, onSelect: () => merge(l) },
+      { label: t("Merge into another list…"), icon: Merge, disabled: ordinary < 1, onSelect: () => merge(l) },
       { label: t("Compare with another list…"), icon: GitCompareArrows, disabled: library.lists.length < 2, onSelect: () => compare(l) },
-      { label: t("Import into this list…"), icon: FileUp, onSelect: () => onImport(l.id) },
+      ...(l.rule ? [] : [{ label: t("Import into this list…"), icon: FileUp, onSelect: () => onImport(l.id) }]),
+      { type: "separator" },
+      { label: t("Check addresses…"), icon: ShieldCheck, disabled: !l.members.length, onSelect: () => checkAddresses(l) },
+      ...(l.rule ? [] : [{ label: t("History…"), icon: History, onSelect: () => showHistory(l) }]),
       { type: "separator" },
       { type: "heading", label: t("Colour") },
       ...COLORS.map((c) => ({ label: colorLabel(c), checked: l.color === c, onSelect: () => apply(L.updateList(library, l.id, { color: c }), t("Change colour")) })),
@@ -281,6 +379,7 @@ export function ListsPage({
               })
             }
           />
+          <IconButton icon={Sparkles} label={t("New smart list…")} spacing="compact" onClick={newSmartList} />
           <IconButton icon={Plus} label={t("New list")} shortcut={`${MOD}+N`} spacing="compact" appearance="default" onClick={() => newList()} />
         </div>
         <div className="side-search">
@@ -314,7 +413,11 @@ export function ListsPage({
                   }
                 }}
               >
-                <span className="dot" style={{ background: colorVar(l.color) }} />
+                {l.rule ? (
+                  <Sparkles size={11} className="side-smart" style={{ color: colorVar(l.color) }} aria-label={t("Smart list")} />
+                ) : (
+                  <span className="dot" style={{ background: colorVar(l.color) }} />
+                )}
                 <span className="side-name">{l.name || t("Untitled list")}</span>
                 <span className="side-num">{l.members.length}</span>
               </button>
@@ -366,6 +469,8 @@ export function ListsPage({
           onRenamed={() => setRenaming(null)}
           onListMenu={(anchor) => listMenu(list, { anchor, align: "end" })}
           onImport={() => onImport(list.id)}
+          onEditRule={() => editRule(list)}
+          onCheck={() => checkAddresses(list)}
           setListId={setListId}
           requests={requests}
         />
@@ -385,6 +490,8 @@ function ListDetail({
   onRenamed,
   onListMenu,
   onImport,
+  onEditRule,
+  onCheck,
   setListId,
   requests,
 }: {
@@ -396,10 +503,14 @@ function ListDetail({
   onRenamed: () => void;
   onListMenu: (anchor: HTMLElement) => void;
   onImport: () => void;
+  onEditRule: () => void;
+  onCheck: () => void;
   setListId: (id: string) => void;
   requests: Requests;
 }) {
   const { library } = useStore();
+  const smart = !!list.rule;
+  const [filter, setFilter] = useState<L.FieldFilter | null>(null);
   const [name, setName] = useState(list.name);
   const [desc, setDesc] = useState(list.description);
   const [query, setQuery] = useState("");
@@ -428,9 +539,10 @@ function ListDetail({
     const q = query.trim().toLowerCase();
     let out = members;
     if (problems) out = out.filter((c) => !isValidEmail(c.email));
-    if (q) out = out.filter((c) => c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q));
+    if (filter) out = out.filter((c) => L.matchesFilter(c, filter));
+    if (q) out = out.filter((c) => L.matchesQuery(c, q));
     return out;
-  }, [members, query, problems]);
+  }, [members, query, problems, filter]);
 
   useEffect(() => {
     if (!invalidCount) setProblems(false);
@@ -495,6 +607,10 @@ function ListDetail({
 
   function remove(ids: string[]) {
     if (!ids.length) return;
+    if (smart) {
+      toast({ kind: "info", title: t("This is a smart list"), description: t("Its people come from its rule. Change the rule, or take them out of the lists it uses.") });
+      return;
+    }
     const gone = members.filter((c) => ids.includes(c.id));
     apply(L.removeFromList(library, list.id, ids), t("Remove addresses"), {
       title: gone.length === 1 ? t("{0} removed", gone[0].name || gone[0].email) : t("{0} addresses removed", gone.length),
@@ -502,7 +618,21 @@ function ListDetail({
     setSelected(new Set());
   }
 
-  function edit(id: string, patch: { name?: string; email?: string }) {
+  function details(id: string) {
+    const c = contacts.get(id);
+    if (!c) return;
+    showDialog(
+      <ContactDialog
+        contact={c}
+        lists={listsOf.get(id) ?? []}
+        suggestions={{ company: fieldValues(library.contacts, "company"), department: fieldValues(library.contacts, "department") }}
+        onClose={() => showDialog(null)}
+        onSave={(patch) => edit(id, patch)}
+      />,
+    );
+  }
+
+  function edit(id: string, patch: L.ContactPatch) {
     const r = L.editContact(library, id, patch);
     apply(r.lib, t("Edit address"));
     if (r.mergedInto) {
@@ -561,13 +691,16 @@ function ListDetail({
       x: at.x,
       y: at.y,
       items: [
+        ...(cs.length === 1 ? [{ label: t("Details…"), icon: UserRound, onSelect: () => details(cs[0].id) }] : []),
         { label: t("Write an email"), icon: Send, onSelect: () => void writeEmail(valid(cs), prefs.sendField, prefs.separator) },
         { label: cs.length === 1 ? t("Copy address") : t("Copy {0} addresses", cs.length), icon: ClipboardCopy, onSelect: () => void copyAddresses(cs, prefs.separator) },
         { type: "separator" },
         { label: t("Copy to another list…"), icon: Copy, onSelect: () => copyTo(ids, false) },
-        { label: t("Move to another list…"), icon: FolderInput, onSelect: () => copyTo(ids, true) },
+        ...(smart ? [] : [{ label: t("Move to another list…"), icon: FolderInput, onSelect: () => copyTo(ids, true) }]),
         { type: "separator" },
-        { label: cs.length === 1 ? t("Remove from this list") : t("Remove {0} from this list", cs.length), icon: UserMinus, shortcut: "Del", danger: true, onSelect: () => remove(ids) },
+        ...(smart
+          ? []
+          : [{ label: cs.length === 1 ? t("Remove from this list") : t("Remove {0} from this list", cs.length), icon: UserMinus, shortcut: "Del", danger: true, onSelect: () => remove(ids) }]),
         { label: t("Unsubscribe from all lists"), icon: Ban, danger: true, onSelect: () => unsubscribe(ids) },
       ],
     });
@@ -659,7 +792,7 @@ function ListDetail({
             disabled={!members.length}
             onClick={() => void copyAddresses(valid(members), prefs.separator)}
           />
-          <IconButton icon={FileUp} label={t("Import into this list")} shortcut={`${MOD}+I`} appearance="default" onClick={onImport} />
+          {!smart && <IconButton icon={FileUp} label={t("Import into this list")} shortcut={`${MOD}+I`} appearance="default" onClick={onImport} />}
           <IconButton
             icon={Download}
             label={t("Export this list")}
@@ -690,7 +823,19 @@ function ListDetail({
           }
         }}
       />
-      <AddBar ref={addRef} onAdd={add} listName={list.name} />
+      {smart && list.rule ? (
+        <div className="smart-bar">
+          <Sparkles size={15} aria-hidden="true" style={{ color: colorVar(list.color) }} />
+          <span className="smart-bar-text">
+            <b>{t("Smart list")}</b> {describe(library, list.rule)}
+          </span>
+          <Button spacing="compact" iconBefore={Pencil} onClick={onEditRule}>
+            {t("Edit rule…")}
+          </Button>
+        </div>
+      ) : (
+        <AddBar ref={addRef} onAdd={add} listName={list.name} />
+      )}
       <div className={cx("ld-toolbar", picked > 0 && "has-selection")}>
         {picked > 0 ? (
           <div className="selection-bar" role="toolbar" aria-label={t("Selected addresses")}>
@@ -705,12 +850,16 @@ function ListDetail({
             <Button spacing="compact" iconBefore={Copy} onClick={() => copyTo([...selected], false)}>
               {t("Copy to…")}
             </Button>
-            <Button spacing="compact" iconBefore={FolderInput} onClick={() => copyTo([...selected], true)}>
-              {t("Move to…")}
-            </Button>
-            <Button spacing="compact" appearance="danger" iconBefore={UserMinus} onClick={() => remove([...selected])}>
-              {t("Remove")}
-            </Button>
+            {!smart && (
+              <Button spacing="compact" iconBefore={FolderInput} onClick={() => copyTo([...selected], true)}>
+                {t("Move to…")}
+              </Button>
+            )}
+            {!smart && (
+              <Button spacing="compact" appearance="danger" iconBefore={UserMinus} onClick={() => remove([...selected])}>
+                {t("Remove")}
+              </Button>
+            )}
           </div>
         ) : (
           <>
@@ -725,7 +874,11 @@ function ListDetail({
                 </button>
               </div>
             )}
-            <span className="ld-hint">{query && shown.length !== members.length ? t("{0} of {1}", shown.length, members.length) : ""}</span>
+            <FieldFilterButton contacts={members} filter={filter} onChange={setFilter} openMenu={openMenu} />
+            <span className="ld-hint">{(query || filter) && shown.length !== members.length ? t("{0} of {1}", shown.length, members.length) : ""}</span>
+            <Button spacing="compact" appearance="subtle" iconBefore={ShieldCheck} disabled={!members.length} onClick={onCheck} tooltip={t("Find mistyped addresses and domains that take no mail")}>
+              {t("Check")}
+            </Button>
           </>
         )}
       </div>
@@ -740,10 +893,16 @@ function ListDetail({
         onContextMenu={memberMenu}
         focusRequest={focusTable}
         removeLabel={t("Remove from this list")}
+        onDetails={details}
+        readOnly={smart}
         empty={
           members.length ? (
             <EmptyState icon={Users} title={t("Nothing matches")} compact>
-              {t("No address in this list matches “{0}”.", query)}
+              {query ? t("No address in this list matches “{0}”.", query) : t("Nobody here matches the filter.")}
+            </EmptyState>
+          ) : smart ? (
+            <EmptyState icon={Sparkles} title={t("Nobody fits the rule yet")} compact actions={<Button iconBefore={Pencil} onClick={onEditRule}>{t("Edit rule…")}</Button>}>
+              {t("Whoever fits it later comes in by themselves.")}
             </EmptyState>
           ) : (
             <EmptyState

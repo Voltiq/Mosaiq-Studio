@@ -70,7 +70,7 @@ export function CompareDialog({ list, separator, onClose, onOpenList }: { list: 
               {t("Copy addresses")}
             </Button>
           </span>
-          {part === "both" && (
+          {part === "both" && !a.rule && (
             <Button appearance="danger" iconBefore={UserMinus} disabled={!people.length} onClick={removeFromA}>
               {t("Remove from “{0}”", a.name)}
             </Button>

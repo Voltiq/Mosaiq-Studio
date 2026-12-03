@@ -48,11 +48,39 @@ fn csv_line(fields: &[&str]) -> String {
     fields.iter().map(|f| field(f)).collect::<Vec<_>>().join(",") + "\r\n"
 }
 
+/// Which of the extra fields anyone in these lists has: only those get a column.
+fn extras(lists: &[Resolved]) -> [bool; 4] {
+    let mut has = [false; 4];
+    for m in lists.iter().flat_map(|l| &l.members) {
+        has[0] |= !m.company.is_empty();
+        has[1] |= !m.department.is_empty();
+        has[2] |= !m.phone.is_empty();
+        has[3] |= !m.notes.is_empty();
+    }
+    has
+}
+
+const EXTRA_HEADS: [&str; 4] = ["Company", "Department", "Phone", "Notes"];
+
+fn extra_values(m: &Member) -> [&str; 4] {
+    [&m.company, &m.department, &m.phone, &m.notes]
+}
+
+fn pick(all: [&str; 4], has: [bool; 4]) -> Vec<&str> {
+    all.into_iter().zip(has).filter(|(_, h)| *h).map(|(v, _)| v).collect()
+}
+
 pub fn csv_lists(lists: &[Resolved]) -> String {
-    let mut out = csv_line(&["List", "Name", "Email"]);
+    let has = extras(lists);
+
+    let mut head = vec!["List", "Name", "Email"];
+    head.extend(pick(EXTRA_HEADS, has));
+    let mut out = csv_line(&head);
     for l in lists {
         for m in &l.members {
-            out += &csv_line(&[&l.name, &m.name, &m.email]);
+            let mut row = vec![l.name.as_str(), m.name.as_str(), m.email.as_str()];
+            row.extend(pick(extra_values(m), has));
+            out += &csv_line(&row);
         }
     }
     out
@@ -78,21 +106,33 @@ pub fn people(lists: &[Resolved]) -> Vec<(Member, Vec<String>)> {
 }
 
 pub fn google_csv(lists: &[Resolved]) -> String {
-    let mut out = csv_line(&["First Name", "Last Name", "Labels", "E-mail 1 - Label", "E-mail 1 - Value"]);
+    let mut out = csv_line(&[
+        "First Name",
+        "Last Name",
+        "Labels",
+        "E-mail 1 - Label",
+        "E-mail 1 - Value",
+        "Phone 1 - Label",
+        "Phone 1 - Value",
+        "Organization Name",
+        "Organization Department",
+        "Notes",
+    ]);
     for (m, names) in people(lists) {
         let (first, last) = split_name(&m.name);
         let labels = std::iter::once("* myContacts".to_string()).chain(names).collect::<Vec<_>>().join(" ::: ");
-        out += &csv_line(&[&first, &last, &labels, "* Other", &m.email]);
+        let phone_label = if m.phone.is_empty() { "" } else { "Work" };
+        out += &csv_line(&[&first, &last, &labels, "* Other", &m.email, phone_label, &m.phone, &m.company, &m.department, &m.notes]);
     }
     out
 }
 
 pub fn outlook_csv(lists: &[Resolved]) -> String {
-    let mut out = csv_line(&["First Name", "Last Name", "E-mail Address", "E-mail Display Name", "Categories"]);
+    let mut out = csv_line(&["First Name", "Last Name", "E-mail Address", "E-mail Display Name", "Categories", "Company", "Department", "Business Phone", "Notes"]);
     for (m, names) in people(lists) {
         let (first, last) = split_name(&m.name);
         let display = if m.name.is_empty() { m.email.clone() } else { format!("{} ({})", m.name, m.email) };
-        out += &csv_line(&[&first, &last, &m.email, &display, &names.join(";")]);
+        out += &csv_line(&[&first, &last, &m.email, &display, &names.join(";"), &m.company, &m.department, &m.phone, &m.notes]);
     }
     out
 }
@@ -137,6 +177,15 @@ pub fn person_card(m: &Member, lists: &[String], version: u8) -> String {
     card_line(&mut out, &format!("FN:{}", vcard_escape(if m.name.is_empty() { &m.email } else { &m.name })));
     card_line(&mut out, &format!("N:{};{};;;", vcard_escape(&last), vcard_escape(&first)));
     card_line(&mut out, &if version == 3 { format!("EMAIL;TYPE=INTERNET:{}", m.email) } else { format!("EMAIL:{}", m.email) });
+    if !m.company.is_empty() || !m.department.is_empty() {
+        card_line(&mut out, &format!("ORG:{};{}", vcard_escape(&m.company), vcard_escape(&m.department)));
+    }
+    if !m.phone.is_empty() {
+        card_line(&mut out, &if version == 3 { format!("TEL;TYPE=WORK,VOICE:{}", vcard_escape(&m.phone)) } else { format!("TEL;TYPE=work:{}", vcard_escape(&m.phone)) });
+    }
+    if !m.notes.is_empty() {
+        card_line(&mut out, &format!("NOTE:{}", vcard_escape(&m.notes)));
+    }
     if !lists.is_empty() {
         card_line(&mut out, &format!("CATEGORIES:{}", lists.iter().map(|n| vcard_escape(n)).collect::<Vec<_>>().join(",")));
     }
@@ -209,6 +258,11 @@ pub fn ldif(lists: &[Resolved]) -> String {
         }
         ldif_line(&mut out, "cn", if m.name.is_empty() { &m.email } else { &m.name });
         ldif_line(&mut out, "mail", &m.email);
+        for (key, value) in [("o", &m.company), ("ou", &m.department), ("telephoneNumber", &m.phone), ("description", &m.notes)] {
+            if !value.is_empty() {
+                ldif_line(&mut out, key, value);
+            }
+        }
         out.push('\n');
     }
     for l in lists {
@@ -252,19 +306,25 @@ fn xlsx(path: &Path, lists: &[Resolved]) -> Result<(), String> {
     for l in lists {
         let sheet = book.add_worksheet();
         sheet.set_name(sheet_name(&l.name, &mut used)).map_err(err)?;
-        sheet.write_string_with_format(0, 0, "Name", &bold).map_err(err)?;
-        sheet.write_string_with_format(0, 1, "Email", &bold).map_err(err)?;
-        let mut w_name = 12usize;
-        let mut w_mail = 16usize;
+        let has = extras(std::slice::from_ref(l));
+        let mut heads = vec!["Name", "Email"];
+        heads.extend(EXTRA_HEADS.iter().zip(has).filter(|(_, h)| *h).map(|(v, _)| *v));
+        let mut widths: Vec<usize> = heads.iter().map(|h| h.chars().count().max(12)).collect();
+        for (c, h) in heads.iter().enumerate() {
+            sheet.write_string_with_format(0, c as u16, *h, &bold).map_err(err)?;
+        }
         for (i, m) in l.members.iter().enumerate() {
             let row = i as u32 + 1;
-            sheet.write_string(row, 0, &m.name).map_err(err)?;
-            sheet.write_string(row, 1, &m.email).map_err(err)?;
-            w_name = w_name.max(m.name.chars().count());
-            w_mail = w_mail.max(m.email.chars().count());
+            let mut cells = vec![m.name.as_str(), m.email.as_str()];
+            cells.extend(extra_values(m).into_iter().zip(has).filter(|(_, h)| *h).map(|(v, _)| v));
+            for (c, v) in cells.iter().enumerate() {
+                sheet.write_string(row, c as u16, *v).map_err(err)?;
+                widths[c] = widths[c].max(v.chars().count());
+            }
         }
-        sheet.set_column_width(0, (w_name.min(60) + 2) as f64).map_err(err)?;
-        sheet.set_column_width(1, (w_mail.min(80) + 2) as f64).map_err(err)?;
+        for (c, w) in widths.iter().enumerate() {
+            sheet.set_column_width(c as u16, (w.min(&70) + 2) as f64).map_err(err)?;
+        }
         sheet.set_freeze_panes(1, 0).map_err(err)?;
     }
     if lists.is_empty() {
@@ -278,12 +338,35 @@ mod tests {
     use super::*;
 
     fn lists() -> Vec<Resolved> {
-        let anna = Member { id: "0f8fad5b-d9cb-469f-a165-70867728950e".into(), email: "anna@x.de".into(), name: "Anna Müller".into() };
-        let ben = Member { id: "b".into(), email: "ben@x.de".into(), name: "".into() };
+        let anna = Member { id: "0f8fad5b-d9cb-469f-a165-70867728950e".into(), email: "anna@x.de".into(), name: "Anna Müller".into(), ..Default::default() };
+        let ben = Member { id: "b".into(), email: "ben@x.de".into(), name: "".into(), ..Default::default() };
         vec![
             Resolved { id: "l1".into(), name: "Team, Nord".into(), description: "Alle".into(), color: String::new(), members: vec![anna.clone(), ben] },
             Resolved { id: "l2".into(), name: "Vorstand".into(), description: "".into(), color: String::new(), members: vec![anna] },
         ]
+    }
+
+    #[test]
+    fn extra_fields_go_everywhere_they_fit() {
+        let mut l = lists();
+        l[0].members[0].company = "Nordwind".into();
+        l[0].members[0].department = "Sales".into();
+        l[0].members[0].phone = "+49 40 123".into();
+        l[0].members[0].notes = "Prefers Bcc".into();
+        let csv = csv_lists(&l);
+        assert!(csv.starts_with("List,Name,Email,Company,Department,Phone,Notes\r\n\"Team, Nord\",Anna Müller,anna@x.de,Nordwind,Sales,+49 40 123,Prefers Bcc\r\n"), "{csv}");
+        assert!(csv.contains("\"Team, Nord\",,ben@x.de,,,,\r\n"));
+        let v = vcard(&l, 3);
+        assert!(v.contains("ORG:Nordwind;Sales\r\nTEL;TYPE=WORK,VOICE:+49 40 123\r\nNOTE:Prefers Bcc"), "{v}");
+        assert!(google_csv(&l).contains(",Work,+49 40 123,Nordwind,Sales,Prefers Bcc"));
+        assert!(outlook_csv(&l).contains(",Nordwind,Sales,+49 40 123,Prefers Bcc"));
+        assert!(ldif(&l).contains("o: Nordwind\nou: Sales\ntelephoneNumber: +49 40 123\ndescription: Prefers Bcc\n"));
+        let back = crate::import::vcard(&v);
+        assert_eq!(back.rows[0], vec!["Name", "Email", "List", "Company", "Department", "Phone", "Notes"]);
+        assert_eq!(back.rows[1], vec!["Anna Müller", "anna@x.de", "Team, Nord; Vorstand", "Nordwind", "Sales", "+49 40 123", "Prefers Bcc"]);
+        assert_eq!(back.rows[2][3], "");
+        let back = crate::import::ldif(&ldif(&l));
+        assert_eq!(back.rows[1][3..], ["Nordwind", "Sales", "+49 40 123", "Prefers Bcc"]);
     }
 
     #[test]

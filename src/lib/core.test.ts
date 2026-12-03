@@ -62,6 +62,19 @@ describe("addresses", () => {
     expect(cleanEmail(" <mailto:Anna@x.de>; ")).toBe("Anna@x.de");
     expect(suggestFix("anna@gmial.com")).toBe("anna@gmail.com");
     expect(suggestFix("anna@gmail.com")).toBeNull();
+    for (const [typo, fix] of [
+      ["gmial.com", "gmail.com"],
+      ["gmail.con", "gmail.com"],
+      ["gmailcom", "gmail.com"],
+      ["hotmial.de", "hotmail.de"],
+      ["outlook.cmo", "outlook.com"],
+      ["t-onlin.de", "t-online.de"],
+      ["yaho.fr", "yahoo.fr"],
+      ["gmx.dee", "gmx.de"],
+      ["firma.con", "firma.com"],
+    ])
+      expect(suggestFix(`x@${typo}`)).toBe(`x@${fix}`);
+    for (const fine of ["yahoo.ca", "mi.com", "gmx.at", "nordwind.de", "web.de", "live.fr", "firma.co.uk"]) expect(suggestFix(`x@${fine}`)).toBeNull();
   });
 });
 
@@ -154,12 +167,21 @@ describe("import mapping", () => {
       ["Ben", "Meier", "Einkauf; Vertrieb", "ben@x.de"],
     ]);
     const m = guessFor(f, f.tables, 0);
-    expect(m).toEqual({ table: 0, header: true, email: 3, name: 0, name2: 1, split: 2 });
-    const b = build(f.tables[0], m);
+    // "Abteilung" is the department now; one list per department is still a choice in the dialog.
+    expect(m).toEqual({ table: 0, header: true, email: 3, name: 0, name2: 1, split: -1, extra: { company: -1, department: 2, phone: -1, notes: -1 } });
+    const b = build(f.tables[0], { ...m, split: 2 });
     expect(b.rows).toEqual([
-      { email: "anna@x.de", name: "Anna Schmidt", lists: ["Vertrieb"] },
-      { email: "ben@x.de", name: "Ben Meier", lists: ["Einkauf", "Vertrieb"] },
+      { email: "anna@x.de", name: "Anna Schmidt", lists: ["Vertrieb"], extra: { department: "Vertrieb" } },
+      { email: "ben@x.de", name: "Ben Meier", lists: ["Einkauf", "Vertrieb"], extra: { department: "Einkauf; Vertrieb" } },
     ]);
+    const g = file([
+      ["Name", "E-Mail", "Firma", "Telefon", "Gruppe", "Bemerkung"],
+      ["Anna", "anna@x.de", "Nordwind", "040 1", "Team", "VIP"],
+    ]);
+    const gm = guessFor(g, g.tables, 0);
+    expect(gm.extra).toEqual({ company: 2, department: -1, phone: 3, notes: 5 });
+    expect(gm.split).toBe(4);
+    expect(build(g.tables[0], gm).rows[0].extra).toEqual({ company: "Nordwind", phone: "040 1", notes: "VIP" });
   });
 
   it("works without a header, and reports bad and repeated rows", () => {

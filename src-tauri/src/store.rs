@@ -120,7 +120,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         assert!(load(dir.path()).library.lists.is_empty());
         let mut lib = Library::default();
-        lib.contacts.push(Contact { id: "c".into(), email: "a@b.de".into(), name: "Ä Ö".into() });
+        lib.contacts.push(Contact { id: "c".into(), email: "a@b.de".into(), name: "Ä Ö".into(), ..Default::default() });
         lib.lists.push(MailList { id: "l".into(), name: "Team".into(), members: vec!["c".into()], ..Default::default() });
         save(dir.path(), &lib).unwrap();
         assert_eq!(load(dir.path()).library, lib);

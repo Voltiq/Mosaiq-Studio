@@ -85,6 +85,11 @@ struct Person {
     email: String,
     /// The names of the lists they're in (their categories, when those are on).
     categories: Vec<String>,
+    company: String,
+    department: String,
+    phone: String,
+    /// With Windows line breaks, as Outlook keeps them, so an unchanged note isn't written again.
+    notes: String,
 }
 
 #[derive(Serialize)]
@@ -161,7 +166,16 @@ fn people(lists: &[Resolved]) -> Vec<Person> {
         for m in &l.members {
             let key = m.email.to_lowercase();
             let i = *at.entry(key).or_insert_with(|| {
-                order.push(Person { key: m.id.clone(), name: m.name.clone(), email: m.email.clone(), categories: Vec::new() });
+                order.push(Person {
+                    key: m.id.clone(),
+                    name: m.name.clone(),
+                    email: m.email.clone(),
+                    categories: Vec::new(),
+                    company: m.company.clone(),
+                    department: m.department.clone(),
+                    phone: m.phone.clone(),
+                    notes: m.notes.replace("\r\n", "\n").replace('\n', "\r\n"),
+                });
                 order.len() - 1
             });
             if !order[i].categories.contains(&name) {
@@ -304,7 +318,7 @@ mod tests {
 
     #[test]
     fn groups_dedupe_and_hash_contents() {
-        let m = |e: &str| Member { id: e.into(), email: e.into(), name: "".into() };
+        let m = |e: &str| Member { id: e.into(), email: e.into(), name: "".into(), ..Default::default() };
         let a = Resolved { id: "l".into(), name: "A".into(), description: "".into(), color: String::new(), members: vec![m("x@y.de"), m("X@y.de"), m("z@y.de")] };
         let g = groups(std::slice::from_ref(&a), false);
         assert_eq!(g[0].members.len(), 2);
@@ -316,7 +330,7 @@ mod tests {
 
     #[test]
     fn people_once_per_address() {
-        let m = |id: &str, e: &str| Member { id: id.into(), email: e.into(), name: id.into() };
+        let m = |id: &str, e: &str| Member { id: id.into(), email: e.into(), name: id.into(), ..Default::default() };
         let lists = vec![
             Resolved { id: "a".into(), name: "A".into(), description: "".into(), color: String::new(), members: vec![m("1", "x@y.de"), m("2", "z@y.de")] },
             Resolved { id: "b".into(), name: "B".into(), description: "".into(), color: String::new(), members: vec![m("3", "X@y.de"), m("1", "x@y.de")] },

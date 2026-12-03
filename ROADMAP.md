@@ -89,15 +89,20 @@ and 9 ms per keystroke in the add field; pasting 10,000 addresses at once parses
 - [x] Groups as vCard 4 `KIND:group`, with Apple's group extension (vCard 3.0) where needed
 - [x] One address book per list as well, for apps without group support (Thunderbird's CardDAV)
 
-## v1.4 — Cloud mail
+## v1.4 — Smarter lists
+- [x] Smart lists: everyone in any or all of some lists, without the people in others, and only those whose
+      company, department, domain… match; kept up to date with every change, and synced like any list
+- [x] Custom fields (company, department, phone, notes): edited per person, picked up on import, searched,
+      filtered by, and carried into every export, Outlook, Thunderbird and the live address book
+- [x] History of each list: who was added or removed, and when; go back to any earlier state (people who
+      left every list since come back as they were)
+- [x] Check addresses: typo suggestions (`gmial.com`, `.con`), and whether each domain exists and takes
+      mail (MX lookup; only the domain names leave the PC, and only when you ask)
+
+## v1.5 — Cloud mail
 - [ ] Gmail / Google Contacts: labels through the Google People API (sign in once)
 - [ ] Outlook.com / Microsoft 365 contacts through Microsoft Graph (contact folders)
-
-## v1.5 — Smarter lists
-- [ ] Smart lists: everyone in list A and B, or A without B, kept up to date
-- [ ] Custom fields (company, department, phone) and filtering by them
-- [ ] History of each list: who was added or removed, and when; restore an older state
-- [ ] Check addresses: domain has a mail server (MX lookup), typo suggestions (`gmial.com`)
+      (needs a sign-in app registered with Google and Microsoft; Google also verifies apps that read contacts)
 
 ## Later
 - [ ] macOS and Linux builds (Thunderbird sync already works there)

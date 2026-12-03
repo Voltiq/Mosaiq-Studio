@@ -122,31 +122,67 @@ export function parseAddresses(text: string): Parsed[] {
   return out;
 }
 
-/** Common slips in the domain: "gmial.com" → "gmail.com". */
-const TYPOS: Record<string, string> = {
-  "gmial.com": "gmail.com",
-  "gmai.com": "gmail.com",
-  "gamil.com": "gmail.com",
-  "gmail.co": "gmail.com",
-  "gmail.de": "gmail.com",
-  "gmx.dee": "gmx.de",
-  "hotmial.com": "hotmail.com",
-  "hotmail.co": "hotmail.com",
-  "outlok.com": "outlook.com",
-  "outloo.com": "outlook.com",
-  "yahooo.com": "yahoo.com",
-  "yaho.com": "yahoo.com",
-  "web.dee": "web.de",
-  "t-onlien.de": "t-online.de",
-  "iclod.com": "icloud.com",
-  "icloud.co": "icloud.com",
-};
+/** Domains so common that something one or two keystrokes away is almost surely a slip. */
+const KNOWN = [
+  "gmail.com", "googlemail.com", "outlook.com", "outlook.de", "hotmail.com", "hotmail.de", "hotmail.fr", "hotmail.es", "hotmail.co.uk",
+  "live.com", "live.de", "live.fr", "msn.com", "yahoo.com", "yahoo.de", "yahoo.fr", "yahoo.es", "yahoo.co.uk", "ymail.com",
+  "icloud.com", "me.com", "mac.com", "aol.com", "aol.de", "gmx.de", "gmx.net", "gmx.at", "gmx.ch", "gmx.com", "web.de",
+  "t-online.de", "freenet.de", "posteo.de", "mailbox.org", "arcor.de", "online.de", "protonmail.com", "proton.me",
+  "orange.fr", "wanadoo.fr", "free.fr", "laposte.net", "sfr.fr", "neuf.fr", "bluewin.ch", "telefonica.net", "movistar.es",
+  "terra.es", "btinternet.com", "comcast.net", "verizon.net", "zoho.com", "yandex.com", "mail.ru",
+];
 
-/** The address with a misspelt well-known domain corrected, or null when nothing looks wrong. */
+/** Endings that are slips for .com and friends. */
+const TLD_SLIPS: Record<string, string> = { con: "com", cmo: "com", ocm: "com", vom: "com", xom: "com", comm: "com", coom: "com", cpm: "com", "co,": "com", dee: "de", ded: "de", nett: "net", nte: "net", ner: "net", orgg: "org", ogr: "org" };
+
+/** Edits between two strings (a swap of neighbours counts as one). */
+function distance(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+
+const known = new Set(KNOWN);
+
+/** The domain a misspelt one was meant to be, or null. */
+export function suggestDomain(domain: string): string | null {
+  const d = domain.trim().toLowerCase();
+  if (!d || known.has(d)) return null;
+  const dot = d.lastIndexOf(".");
+  const tld = dot >= 0 ? d.slice(dot + 1) : "";
+  const fixedTld = TLD_SLIPS[tld] ? d.slice(0, dot + 1) + TLD_SLIPS[tld] : d;
+  if (fixedTld !== d && known.has(fixedTld)) return fixedTld;
+  // "gmail" without an ending, "gmailcom" without the dot.
+  for (const k of KNOWN) if (d === k.split(".")[0] || d === k.replace(".", "")) return k;
+  let best: string | null = null;
+  let bestScore = Infinity;
+  const ending = (x: string) => x.slice(x.indexOf("."));
+  for (const k of KNOWN) {
+    // Names of three letters (me, aol, msn) are too close to too many real domains.
+    if (k.indexOf(".") <= 3) continue;
+    const dist = distance(fixedTld, k);
+    // One slip; two in longer names, as long as the ending is the same (yahoo.ca is real).
+    const allowed = k.length >= 9 && ending(fixedTld) === ending(k) ? 2 : 1;
+    if (dist > 0 && dist <= allowed && dist < bestScore) {
+      best = k;
+      bestScore = dist;
+    }
+  }
+  if (best) return best;
+  return fixedTld !== d ? fixedTld : null;
+}
+
+/** The address with a misspelt domain corrected, or null when nothing looks wrong. */
 export function suggestFix(email: string): string | null {
   const at = email.lastIndexOf("@");
   if (at < 0) return null;
-  const domain = email.slice(at + 1).toLowerCase();
-  const fix = TYPOS[domain];
+  const fix = suggestDomain(email.slice(at + 1));
   return fix ? email.slice(0, at + 1) + fix : null;
 }

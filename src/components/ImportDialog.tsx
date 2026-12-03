@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
-import { CircleAlert, FileSpreadsheet, FileUp } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleAlert, FileSpreadsheet, FileUp } from "lucide-react";
 import { COLORS, nextColor } from "../lib/colors";
 import { apply } from "../lib/edit";
 import { build, columnLetter, fileTables, guessFor, splitSummary, width, type Mapping } from "../lib/importer";
 import { t } from "../lib/i18n";
 import * as L from "../lib/library";
 import { useStore } from "../lib/store";
-import type { ImportFile } from "../lib/types";
+import { EXTRA_FIELDS, type ExtraField, type ImportFile } from "../lib/types";
+import { fieldLabel } from "../lib/smart";
 import { cx } from "../lib/utils";
 import { Modal } from "./Modal";
 import { Button } from "./ui/Button";
@@ -21,11 +22,13 @@ type Dest = "new" | "existing" | "split";
  */
 export function ImportDialog({ file, into, onClose, onDone }: { file: ImportFile; into: string | null; onClose: () => void; onDone: (listIds: string[]) => void }) {
   const { library } = useStore();
+  const targets = library.lists.filter((l) => !l.rule);
   const tables = useMemo(() => fileTables(file), [file]);
   const firstWithRows = Math.max(0, tables.findIndex((tb) => tb.rows.length > 0));
   const [m, setM] = useState<Mapping>(() => guessFor(file, tables, firstWithRows));
   const [dest, setDest] = useState<Dest>(() => (into ? "existing" : m.split >= 0 ? "split" : "new"));
-  const [target, setTarget] = useState<string>(into ?? library.lists[0]?.id ?? "");
+  const [target, setTarget] = useState<string>(into ?? targets[0]?.id ?? "");
+  const [details, setDetails] = useState(() => EXTRA_FIELDS.some((f) => m.extra[f] >= 0));
   const defaultName = (i: number) => (tables.length > 1 && file.kind === "sheet" ? `${file.name} – ${tables[i]?.name ?? ""}` : file.name);
   const [newName, setNewName] = useState(() => defaultName(firstWithRows));
   const [nameTouched, setNameTouched] = useState(false);
@@ -48,6 +51,7 @@ export function ImportDialog({ file, into, onClose, onDone }: { file: ImportFile
   function chooseTable(i: number) {
     const g = guessFor(file, tables, i);
     setM(g);
+    if (EXTRA_FIELDS.some((f) => g.extra[f] >= 0)) setDetails(true);
     if (!nameTouched) setNewName(defaultName(i));
     if (!into) setDest(g.split >= 0 ? "split" : "new");
   }
@@ -77,7 +81,7 @@ export function ImportDialog({ file, into, onClose, onDone }: { file: ImportFile
     onDone(r.lists);
   }
 
-  const canImport = built.rows.length > 0 && (dest !== "existing" || library.lists.some((l) => l.id === target)) && (dest !== "split" || m.split >= 0);
+  const canImport = built.rows.length > 0 && (dest !== "existing" || targets.some((l) => l.id === target)) && (dest !== "split" || m.split >= 0);
 
   return (
     <Modal
@@ -133,6 +137,20 @@ export function ImportDialog({ file, into, onClose, onDone }: { file: ImportFile
           <input type="checkbox" checked={m.header} onChange={(e) => setM({ ...m, header: e.target.checked })} />
           {t("The first row holds column names")}
         </label>
+        <button type="button" className="import-more" aria-expanded={details} onClick={() => setDetails(!details)}>
+          {details ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+          {t("Company, department, phone and notes")}
+          {!details && EXTRA_FIELDS.some((f) => m.extra[f] >= 0) && (
+            <span className="import-more-found">{EXTRA_FIELDS.filter((f) => m.extra[f] >= 0).map((f) => fieldLabel(f)).join(", ")}</span>
+          )}
+        </button>
+        {details &&
+          EXTRA_FIELDS.map((f: ExtraField) => (
+            <label key={f} className="field">
+              <span className="field-label">{t("{0} in", fieldLabel(f))}</span>
+              <Select label={t("{0} in", fieldLabel(f))} value={m.extra[f]} options={[noneOption, ...colOptions]} onChange={(col) => setM({ ...m, extra: { ...m.extra, [f]: col } })} />
+            </label>
+          ))}
       </div>
 
       <fieldset className="import-dest">
@@ -150,11 +168,12 @@ export function ImportDialog({ file, into, onClose, onDone }: { file: ImportFile
               type="button"
               role="radio"
               aria-checked={dest === d}
-              disabled={d === "existing" && !library.lists.length}
+              disabled={d === "existing" && !targets.length}
               className={cx("segment", dest === d && "is-selected")}
               onClick={() => {
                 setDest(d);
-                if (d === "split" && m.split < 0) setM({ ...m, split: [...Array(cols).keys()].find((i) => i !== m.email && i !== m.name && i !== m.name2) ?? 0 });
+                if (d === "split" && m.split < 0)
+                  setM({ ...m, split: m.extra.department >= 0 ? m.extra.department : ([...Array(cols).keys()].find((i) => i !== m.email && i !== m.name && i !== m.name2) ?? 0) });
               }}
             >
               {label}
@@ -178,7 +197,7 @@ export function ImportDialog({ file, into, onClose, onDone }: { file: ImportFile
             <Select
               label={t("List")}
               value={target}
-              options={library.lists.map((l) => ({ value: l.id, label: `${l.name} (${l.members.length})` }))}
+              options={targets.map((l) => ({ value: l.id, label: `${l.name} (${l.members.length})` }))}
               onChange={setTarget}
             />
           )}

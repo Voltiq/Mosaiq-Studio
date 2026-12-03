@@ -8,7 +8,11 @@
  */
 
 import { emailKey, type Parsed } from "./address";
-import type { Contact, Library, MailList } from "./types";
+import { forgetLists } from "./smart";
+import { EXTRA_FIELDS, type Contact, type ExtraField, type Library, type MailList } from "./types";
+
+/** An address to add, with whatever else is known about the person. */
+export type Person = Parsed & { extra?: Partial<Record<ExtraField, string>> };
 
 export const EMPTY: Library = { version: 1, contacts: [], lists: [], blocked: [] };
 
@@ -43,9 +47,9 @@ export function listsOf(lib: Library): Map<string, MailList[]> {
   return out;
 }
 
-/** Drops contacts that no list holds. */
+/** Drops contacts that no list holds (smart lists only show people that ordinary lists hold). */
 export function prune(lib: Library): Library {
-  const used = new Set(lib.lists.flatMap((l) => l.members));
+  const used = new Set(lib.lists.filter((l) => !l.rule).flatMap((l) => l.members));
   if (used.size === lib.contacts.length) return lib;
   return { ...lib, contacts: lib.contacts.filter((c) => used.has(c.id)) };
 }
@@ -82,7 +86,7 @@ export function updateList(lib: Library, id: string, patch: Partial<Pick<MailLis
 
 export function deleteLists(lib: Library, ids: string[]): Library {
   const gone = new Set(ids);
-  return prune({ ...lib, lists: lib.lists.filter((l) => !gone.has(l.id)) });
+  return prune(forgetLists({ ...lib, lists: lib.lists.filter((l) => !gone.has(l.id)) }, gone));
 }
 
 export function duplicateList(lib: Library, id: string, copyName: (name: string) => string): { lib: Library; id: string } {
@@ -110,7 +114,18 @@ export interface AddResult {
  * Adds addresses to lists, reusing the contact when the address is known.
  * A known contact without a name gets the name given here.
  */
-export function addToLists(lib: Library, listIds: string[], people: Parsed[]): AddResult {
+/** Fills a contact's empty fields from `extra`; the contact itself when nothing is new. */
+function fillExtras(c: Contact, extra: Person["extra"]): Contact {
+  if (!extra) return c;
+  let out = c;
+  for (const k of EXTRA_FIELDS) {
+    const v = extra[k]?.trim();
+    if (v && !c[k]) out = { ...out, [k]: v };
+  }
+  return out;
+}
+
+export function addToLists(lib: Library, listIds: string[], people: Person[]): AddResult {
   const byEmail = emailMap(lib);
   const contacts = [...lib.contacts];
   const renamed = new Map<string, Contact>();
@@ -128,14 +143,17 @@ export function addToLists(lib: Library, listIds: string[], people: Parsed[]): A
     }
     let c = byEmail.get(key);
     if (!c) {
-      c = { id: newId(), email, name: p.name.trim() };
+      c = fillExtras({ id: newId(), email, name: p.name.trim() }, p.extra);
       byEmail.set(key, c);
       contacts.push(c);
-    } else if (!c.name && p.name.trim()) {
-      const named = { ...c, name: p.name.trim() };
-      renamed.set(c.id, named);
-      byEmail.set(key, named);
-      c = named;
+    } else {
+      let named = !c.name && p.name.trim() ? { ...c, name: p.name.trim() } : c;
+      named = fillExtras(named, p.extra);
+      if (named !== c) {
+        renamed.set(c.id, named);
+        byEmail.set(key, named);
+        c = named;
+      }
     }
     if (!given.has(c.id)) {
       given.add(c.id);
@@ -197,14 +215,23 @@ export function deleteContacts(lib: Library, contactIds: string[]): Library {
  * Changes a contact's name or address everywhere. When the new address
  * belongs to another contact, the two become one (in every list of both).
  */
-export function editContact(lib: Library, id: string, patch: { name?: string; email?: string }): { lib: Library; mergedInto: string | null } {
+export type ContactPatch = Partial<Pick<Contact, "name" | "email" | ExtraField>>;
+
+export function editContact(lib: Library, id: string, patch: ContactPatch): { lib: Library; mergedInto: string | null } {
   const c = lib.contacts.find((x) => x.id === id);
   if (!c) return { lib, mergedInto: null };
   const email = patch.email?.trim() ?? c.email;
   const name = patch.name?.trim() ?? c.name;
+  const edited: Contact = { ...c, email, name };
+  for (const k of EXTRA_FIELDS) {
+    if (patch[k] === undefined) continue;
+    const v = patch[k]!.trim();
+    if (v) edited[k] = v;
+    else delete edited[k];
+  }
   const other = lib.contacts.find((x) => x.id !== id && emailKey(x.email) === emailKey(email));
   if (!other) {
-    return { lib: { ...lib, contacts: lib.contacts.map((x) => (x.id === id ? { ...x, email, name } : x)) }, mergedInto: null };
+    return { lib: { ...lib, contacts: lib.contacts.map((x) => (x.id === id ? edited : x)) }, mergedInto: null };
   }
   const lists = lib.lists.map((l) => {
     if (!l.members.includes(id)) return l;
@@ -213,7 +240,7 @@ export function editContact(lib: Library, id: string, patch: { name?: string; em
   });
   const contacts = lib.contacts
     .filter((x) => x.id !== id)
-    .map((x) => (x.id === other.id && !x.name && name ? { ...x, name } : x));
+    .map((x) => (x.id === other.id ? fillExtras(!x.name && name ? { ...x, name } : x, edited) : x));
   return { lib: prune({ ...lib, lists, contacts }), mergedInto: other.id };
 }
 
@@ -222,6 +249,7 @@ export interface ImportRow {
   email: string;
   name: string;
   lists: string[];
+  extra?: Partial<Record<ExtraField, string>>;
 }
 
 export type ImportTarget =
@@ -247,7 +275,7 @@ export function importRows(lib: Library, rows: ImportRow[], target: ImportTarget
   let already = 0;
   const blocked = new Set<string>();
   const touched: string[] = [];
-  const into = (listId: string, people: Parsed[]) => {
+  const into = (listId: string, people: Person[]) => {
     const r = addToLists(next, [listId], people);
     next = r.lib;
     added += r.added;
@@ -264,7 +292,7 @@ export function importRows(lib: Library, rows: ImportRow[], target: ImportTarget
     into(c.id, rows);
   } else {
     // One list per value; a name that matches an existing list (case aside) adds to it.
-    const groups = new Map<string, { name: string; rows: Parsed[] }>();
+    const groups = new Map<string, { name: string; rows: Person[] }>();
     for (const r of rows) {
       const names = r.lists.length ? r.lists : [target.fallback];
       for (const n of names) {
@@ -277,7 +305,7 @@ export function importRows(lib: Library, rows: ImportRow[], target: ImportTarget
     }
     let i = 0;
     for (const [key, g] of groups) {
-      let list = next.lists.find((l) => l.name.trim().toLowerCase() === key);
+      let list = next.lists.find((l) => !l.rule && l.name.trim().toLowerCase() === key);
       if (!list) {
         const c = createList(next, g.name, target.colors[i++ % target.colors.length]);
         next = c.lib;
@@ -288,6 +316,23 @@ export function importRows(lib: Library, rows: ImportRow[], target: ImportTarget
     }
   }
   return { lib: next, lists: touched, created, added, already, blocked: blocked.size };
+}
+
+/** Whether a contact matches a search: name, address, company, department, phone or notes. */
+export function matchesQuery(c: Contact, q: string): boolean {
+  if (!q) return true;
+  return [c.name, c.email, c.company, c.department, c.phone, c.notes].some((v) => v?.toLowerCase().includes(q));
+}
+
+/** A filter on one field's value, as chosen from the Filter menu. */
+export interface FieldFilter {
+  field: ExtraField;
+  value: string;
+}
+
+export function matchesFilter(c: Contact, f: FieldFilter | null): boolean {
+  if (!f) return true;
+  return (c[f.field] ?? "").trim().toLowerCase() === f.value.trim().toLowerCase();
 }
 
 /** The lists' members with their contacts, skipping ids whose contact is missing. */

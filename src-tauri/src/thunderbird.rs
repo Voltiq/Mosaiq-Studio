@@ -10,7 +10,7 @@
 //! address books in memory, so changes made while it runs show after its
 //! next start.
 
-use crate::model::{split_name, Resolved, SourceGroup, SourceMember};
+use crate::model::{split_name, Member, Resolved, SourceGroup, SourceMember};
 use crate::procs;
 use rusqlite::{params, Connection};
 use serde::Serialize;
@@ -177,18 +177,21 @@ fn list_name(name: &str, used: &mut HashSet<String>) -> String {
     candidate
 }
 
-fn vcard(uid: &str, name: &str, email: &str) -> String {
+fn vcard(uid: &str, m: &Member) -> String {
     use crate::codec::vcard_escape as e;
-    let (first, last) = split_name(name);
-    let fn_ = if name.is_empty() { email } else { name };
-    format!(
-        "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:{}\r\nN:{};{};;;\r\nEMAIL;PREF=1:{}\r\nUID:{}\r\nEND:VCARD\r\n",
-        e(fn_),
-        e(&last),
-        e(&first),
-        email,
-        uid
-    )
+    let (first, last) = split_name(&m.name);
+    let fn_ = if m.name.is_empty() { &m.email } else { &m.name };
+    let mut out = format!("BEGIN:VCARD\r\nVERSION:4.0\r\nFN:{}\r\nN:{};{};;;\r\nEMAIL;PREF=1:{}\r\n", e(fn_), e(&last), e(&first), m.email);
+    if !m.company.is_empty() || !m.department.is_empty() {
+        out += &format!("ORG:{};{}\r\n", e(&m.company), e(&m.department));
+    }
+    if !m.phone.is_empty() {
+        out += &format!("TEL;TYPE=work;VALUE=TEXT:{}\r\n", e(&m.phone));
+    }
+    if !m.notes.is_empty() {
+        out += &format!("NOTE:{}\r\n", e(&m.notes));
+    }
+    out + &format!("UID:{uid}\r\nEND:VCARD\r\n")
 }
 
 /// Writes the whole address book again: every list and the people in them.
@@ -228,13 +231,17 @@ pub fn write_book(file: &Path, lists: &[Resolved]) -> Result<(usize, usize), Str
                 if cards.insert(card.clone()) {
                     let (first, last) = split_name(&m.name);
                     for (k, v) in [
-                        ("_vCard", vcard(&card, &m.name, &m.email)),
+                        ("_vCard", vcard(&card, m)),
                         ("DisplayName", if m.name.is_empty() { m.email.clone() } else { m.name.clone() }),
                         ("FirstName", first),
                         ("LastName", last),
                         ("PrimaryEmail", m.email.clone()),
                         ("LowercasePrimaryEmail", m.email.to_lowercase()),
                         ("LastModifiedDate", modified.clone()),
+                        ("Company", m.company.clone()),
+                        ("Department", m.department.clone()),
+                        ("WorkPhone", m.phone.clone()),
+                        ("Notes", m.notes.clone()),
                     ] {
                         if !v.is_empty() {
                             prop.execute(params![card, k, v]).map_err(err)?;
@@ -442,8 +449,8 @@ mod tests {
         )
         .unwrap();
         // A book the way Thunderbird writes it: one card with only a vCard, one with fields.
-        let anna = crate::model::Member { id: "c1".into(), email: "anna@x.de".into(), name: "Anna Müller".into() };
-        let ben = crate::model::Member { id: "c2".into(), email: "ben@x.de".into(), name: "Ben".into() };
+        let anna = crate::model::Member { id: "c1".into(), email: "anna@x.de".into(), name: "Anna Müller".into(), ..Default::default() };
+        let ben = crate::model::Member { id: "c2".into(), email: "ben@x.de".into(), name: "Ben".into(), ..Default::default() };
         let lists = vec![Resolved { id: "l1".into(), name: "Vorstand".into(), description: "".into(), color: String::new(), members: vec![anna, ben] }];
         write_book(&dir.path().join("abook-1.sqlite"), &lists).unwrap();
         {
@@ -489,8 +496,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("user.js"), "user_pref(\"mine\", 1);\n").unwrap();
         fs::write(dir.path().join("prefs.js"), "user_pref(\"a\", 1);\nuser_pref(\"ldap_2.servers.mosaiqstudio.uid\", \"x\");\n").unwrap();
-        let anna = Member { id: "c1".into(), email: "anna@x.de".into(), name: "Anna Müller".into() };
-        let ben = Member { id: "c2".into(), email: "ben@x.de".into(), name: "".into() };
+        let anna = Member { id: "c1".into(), email: "anna@x.de".into(), name: "Anna Müller".into(), ..Default::default() };
+        let ben = Member { id: "c2".into(), email: "ben@x.de".into(), name: "".into(), ..Default::default() };
         let lists = vec![
             Resolved { id: "l1".into(), name: "Team; Nord".into(), description: "d".into(), color: String::new(), members: vec![anna.clone(), ben] },
             Resolved { id: "l2".into(), name: "Team, Nord".into(), description: "".into(), color: String::new(), members: vec![anna] },

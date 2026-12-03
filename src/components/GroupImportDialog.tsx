@@ -54,7 +54,7 @@ export function GroupImportDialog({ source, onClose, onDone }: { source: GroupSo
     return (groups ?? []).filter((g) => !needle || g.name.toLowerCase().includes(needle) || g.source.toLowerCase().includes(needle));
   }, [groups, q]);
 
-  const existingNames = useMemo(() => new Set(library.lists.map((l) => l.name.trim().toLowerCase())), [library.lists]);
+  const existingNames = useMemo(() => new Set(library.lists.filter((l) => !l.rule).map((l) => l.name.trim().toLowerCase())), [library.lists]);
   const picked = (groups ?? []).filter((g) => chosen.has(g.id));
   const people = useMemo(() => {
     const set = new Set<string>();
@@ -95,7 +95,7 @@ export function GroupImportDialog({ source, onClose, onDone }: { source: GroupSo
     // A chosen group without people still becomes a list.
     let lib = r.lib;
     for (const name of empty) {
-      if (!lib.lists.some((l) => l.name.trim().toLowerCase() === name.toLowerCase())) {
+      if (!lib.lists.some((l) => !l.rule && l.name.trim().toLowerCase() === name.toLowerCase())) {
         const c = L.createList(lib, name, colors[(r.created + empty.indexOf(name)) % colors.length]);
         lib = c.lib;
         r = { ...r, lib, created: r.created + 1, lists: [...r.lists, c.id] };

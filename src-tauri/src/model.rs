@@ -12,6 +12,14 @@ pub struct Contact {
     pub id: String,
     pub email: String,
     pub name: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub company: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub department: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub phone: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub notes: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
@@ -26,6 +34,10 @@ pub struct MailList {
     /// Milliseconds since 1970.
     pub created: f64,
     pub modified: f64,
+    /// A smart list's rule (which lists and fields its people come from). The interface works out
+    /// the members and keeps them in `members`, so everything here treats it like any other list.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rule: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -36,6 +48,9 @@ pub struct Library {
     pub lists: Vec<MailList>,
     /// Unsubscribed: addresses, or whole domains written "@example.com", that never go into a list.
     pub blocked: Vec<Blocked>,
+    /// Who was added to or removed from each list, and when: kept for the interface, untouched here.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub history: Vec<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
@@ -48,7 +63,7 @@ pub struct Blocked {
 
 impl Default for Library {
     fn default() -> Self {
-        Library { version: 1, contacts: Vec::new(), lists: Vec::new(), blocked: Vec::new() }
+        Library { version: 1, contacts: Vec::new(), lists: Vec::new(), blocked: Vec::new(), history: Vec::new() }
     }
 }
 
@@ -72,12 +87,16 @@ pub struct SourceMember {
 }
 
 /// A member with its contact looked up: what exports and mail apps get.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Member {
     pub id: String,
     pub email: String,
     pub name: String,
+    pub company: String,
+    pub department: String,
+    pub phone: String,
+    pub notes: String,
 }
 
 /// A list with its members looked up.
@@ -110,7 +129,15 @@ impl Library {
                     .iter()
                     .filter_map(|m| by_id.get(m.as_str()))
                     .filter(|c| !c.email.trim().is_empty())
-                    .map(|c| Member { id: c.id.clone(), email: c.email.trim().to_string(), name: c.name.trim().to_string() })
+                    .map(|c| Member {
+                        id: c.id.clone(),
+                        email: c.email.trim().to_string(),
+                        name: c.name.trim().to_string(),
+                        company: c.company.trim().to_string(),
+                        department: c.department.trim().to_string(),
+                        phone: c.phone.trim().to_string(),
+                        notes: c.notes.trim().to_string(),
+                    })
                     .collect(),
             })
             .collect()
@@ -150,14 +177,15 @@ mod tests {
         Library {
             version: 1,
             contacts: vec![
-                Contact { id: "a".into(), email: "anna@example.com".into(), name: "Anna".into() },
-                Contact { id: "b".into(), email: " ".into(), name: "Empty".into() },
+                Contact { id: "a".into(), email: "anna@example.com".into(), name: "Anna".into(), ..Default::default() },
+                Contact { id: "b".into(), email: " ".into(), name: "Empty".into(), ..Default::default() },
             ],
             lists: vec![
                 MailList { id: "l1".into(), name: " Team ".into(), members: vec!["a".into(), "b".into(), "gone".into()], ..Default::default() },
                 MailList { id: "l2".into(), name: "Other".into(), ..Default::default() },
             ],
             blocked: vec![],
+            ..Default::default()
         }
     }
 
@@ -171,6 +199,23 @@ mod tests {
         let only = lib().resolve(Some(&["l2".to_string()]));
         assert_eq!(only.len(), 1);
         assert_eq!(only[0].id, "l2");
+    }
+
+    #[test]
+    fn keeps_what_only_the_interface_uses() {
+        let text = r#"{"version":1,"contacts":[{"id":"a","email":"a@x.de","name":"A","company":"Nordwind","phone":"1"}],
+            "lists":[{"id":"s","name":"Smart","members":["a"],"rule":{"from":["l1"],"match":"any","without":[],"where":[]}}],
+            "blocked":[],"history":[{"list":"l1","time":5,"added":[{"id":"a","email":"a@x.de","name":"A"}]}]}"#;
+        let lib: Library = serde_json::from_str(text).unwrap();
+        assert_eq!(lib.contacts[0].company, "Nordwind");
+        let back = serde_json::to_value(&lib).unwrap();
+        assert_eq!(back["lists"][0]["rule"]["from"][0], "l1");
+        assert_eq!(back["history"][0]["added"][0]["email"], "a@x.de");
+        assert_eq!(back["contacts"][0]["phone"], "1");
+        assert!(back["contacts"][0].get("notes").is_none(), "empty fields stay out of the file");
+        assert!(back["lists"][0].get("rule").is_some());
+        let plain: Library = serde_json::from_str(r#"{"lists":[{"id":"l"}]}"#).unwrap();
+        assert!(serde_json::to_value(&plain).unwrap()["lists"][0].get("rule").is_none());
     }
 
     #[test]

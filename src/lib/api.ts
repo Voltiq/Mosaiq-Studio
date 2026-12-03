@@ -2,7 +2,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { te } from "./i18n";
-import type { DavStatus, ExportFormat, ImportFile, Library, Loaded, OlOptions, OlReport, OlStatus, OlStore, SourceGroup, TbReport, TbStatus } from "./types";
+import type { DavStatus, DomainCheck, ExportFormat, ImportFile, Library, Loaded, OlOptions, OlReport, OlStatus, OlStore, SourceGroup, TbReport, TbStatus } from "./types";
 
 export const loadLibrary = () => invoke<Loaded>("load_library");
 export const saveLibrary = (library: Library) => invoke<void>("save_library", { library });
@@ -27,6 +27,9 @@ export const thunderbirdGroups = () => invoke<SourceGroup[]>("thunderbird_groups
 export const carddavStatus = () => invoke<DavStatus>("carddav_status");
 export const carddavConfigure = (enabled: boolean, port: number, perList: boolean) => invoke<DavStatus>("carddav_configure", { enabled, port, perList });
 export const carddavNewPassword = () => invoke<DavStatus>("carddav_new_password");
+
+/** Whether each domain can receive mail (asks the name server; only the domain names leave the PC). */
+export const checkDomains = (domains: string[]) => invoke<DomainCheck[]>("check_domains", { domains });
 
 /** An error from Rust or the browser, as a sentence in the interface's language. */
 export function errorText(e: unknown): string {

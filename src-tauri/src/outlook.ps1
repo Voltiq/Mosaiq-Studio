@@ -70,9 +70,15 @@ function Remove-Group($item, $key) { Remove-ForGood $item 'MosaiqId' $key 'IPM.D
 
 # ----- Contacts -----
 
-function Set-Contact($c, $name, $email, $categories) {
+function Set-Contact($c, $name, $email, $categories, $w) {
     $display = if ($name) { "$name ($email)" } else { $email }
     $changed = $false
+    if ($null -ne $w) {
+        if ([string]$c.CompanyName -ne [string]$w.company) { $c.CompanyName = [string]$w.company; $changed = $true }
+        if ([string]$c.Department -ne [string]$w.department) { $c.Department = [string]$w.department; $changed = $true }
+        if ([string]$c.BusinessTelephoneNumber -ne [string]$w.phone) { $c.BusinessTelephoneNumber = [string]$w.phone; $changed = $true }
+        if (([string]$c.Body).TrimEnd() -ne ([string]$w.notes).TrimEnd()) { $c.Body = [string]$w.notes; $changed = $true }
+    }
     if ([string]$c.Categories -ne $categories) { $c.Categories = $categories; $changed = $true }
     if ($c.FullName -ne $name) { $c.FullName = $name; $changed = $true }
     if (-not $name -and $c.FileAs -ne $email) { $c.FileAs = $email; $changed = $true }
@@ -103,7 +109,7 @@ function Sync-Contacts($wanted, $have, $own) {
             Set-Prop $c 'MosaiqContact' $w.key
         }
         $cats = if ($script:useCategories) { (@($w.categories) | Where-Object { $_ }) -join $script:catSeparator } else { '' }
-        if ((Set-Contact $c $w.name $w.email $cats) -or $isNew) {
+        if ((Set-Contact $c $w.name $w.email $cats $w) -or $isNew) {
             $c.Save()
             $script:result.contacts++
         }

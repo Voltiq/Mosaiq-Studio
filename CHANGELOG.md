@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.4.0 — 2026-12-03
+
+Smarter lists: lists that fill themselves, more about each person, a history for every list, and a check
+before you send.
+
+### Added
+- **Smart lists** (the ✦ button above your lists): choose which lists the people come from (any or all of
+  them), which lists keep people out, and conditions like *Company is Nordwind* or *Domain is gmx.de*. The
+  list keeps itself up to date with every change and goes to Outlook, Thunderbird and the live address book
+  like any other. *Make it an ordinary list* keeps the people it has.
+- **Company, department, phone and notes** for every person: click the pencil (or *Details…*) to edit them.
+  They're picked up when you import (columns like *Firma*, *Abteilung*, *Telefon*), shown in the table,
+  found by the search, and go into every export (Excel, CSV, Google, Outlook CSV, vCard, LDIF), into Outlook
+  and Thunderbird contacts and the live address book. **Filter** narrows a list to one company or department.
+- **History** of each list (list menu › History…): who joined and who left, when, and through what. *Go back
+  to before* brings the list back as it was, even people who have left every list since. Undo still works.
+- **Check addresses** (the *Check* button): finds addresses that can't be right, domains that look mistyped
+  (gmial.com, .con, gmailcom) with one-click corrections, and, when you ask, domains that don't exist or take
+  no mail. Only the domain names are looked up, through your network's name server.
+
+### Changed
+- A column named *Department* or *Abteilung* in an import now fills the department; one list per department
+  is still a choice in the import dialog.
+
 ## 1.3.0 — 2026-12-03
 
 A live address book for every mail app that speaks CardDAV. Under Mail apps › Live address book.

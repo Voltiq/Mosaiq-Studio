@@ -6,7 +6,9 @@
 import { useSyncExternalStore } from "react";
 import * as api from "./api";
 import { t } from "./i18n";
+import { record } from "./history";
 import { EMPTY } from "./library";
+import { refreshSmart } from "./smart";
 import { toast } from "./toast";
 import type { Library } from "./types";
 
@@ -58,7 +60,7 @@ export function useStore(): State {
 export async function load() {
   try {
     const loaded = await api.loadLibrary();
-    set({ library: normalise(loaded.library), loaded: true, folder: loaded.folder });
+    set({ library: refreshSmart(normalise(loaded.library)), loaded: true, folder: loaded.folder });
     if (loaded.warning) toast({ kind: "warning", title: t("Your lists were restored from a backup"), description: api.errorText(loaded.warning) });
   } catch (e) {
     set({ loaded: true });
@@ -73,6 +75,7 @@ function normalise(lib: Library): Library {
     contacts: (lib.contacts ?? []).filter((c) => c && c.id),
     lists: (lib.lists ?? []).filter((l) => l && l.id).map((l) => ({ ...l, members: [...new Set(l.members ?? [])] })),
     blocked: (lib.blocked ?? []).filter((b) => b && b.email),
+    history: (lib.history ?? []).filter((e) => e && e.list),
   };
 }
 
@@ -80,6 +83,8 @@ let saveTimer: number | undefined;
 let saveRunning: Promise<void> | null = null;
 
 function scheduleSave() {
+  // Tests run without a window and save nothing.
+  if (typeof window === "undefined") return;
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => void saveNow(), SAVE_DELAY);
 }
@@ -110,6 +115,8 @@ export async function saveNow(): Promise<void> {
 /** A change to the library, undoable under `label`. */
 export function commit(next: Library, label: string) {
   if (next === state.library) return;
+  // Smart lists follow the change, and each list's history notes who joined or left.
+  next = record(state.library, refreshSmart(next), label);
   const past = [...state.past, { lib: state.library, label }].slice(-UNDO_LIMIT);
   set({ library: next, past, future: [] });
   scheduleSave();

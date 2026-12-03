@@ -2,6 +2,7 @@
 
 mod carddav;
 mod codec;
+mod dns;
 mod export;
 mod import;
 mod model;
@@ -158,6 +159,12 @@ fn carddav_new_password(state: State<App>) -> Result<carddav::Status, String> {
     state.carddav.renew_password()
 }
 
+/// Whether each domain can receive mail (MX lookup through Windows' name server).
+#[tauri::command]
+async fn check_domains(domains: Vec<String>) -> Result<Vec<dns::DomainCheck>, String> {
+    tauri::async_runtime::spawn_blocking(move || dns::check(&domains)).await.map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -199,6 +206,7 @@ pub fn run() {
             carddav_status,
             carddav_configure,
             carddav_new_password,
+            check_domains,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Mosaiq Studio");

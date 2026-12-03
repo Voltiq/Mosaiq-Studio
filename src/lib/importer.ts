@@ -6,7 +6,7 @@
 
 import { cleanName, emailKey, isValidEmail, parseAddresses } from "./address";
 import type { ImportRow } from "./library";
-import type { ImportFile, Table } from "./types";
+import { EXTRA_FIELDS, type ExtraField, type ImportFile, type Table } from "./types";
 
 export interface Mapping {
   table: number;
@@ -18,6 +18,8 @@ export interface Mapping {
   name2: number;
   /** One list per value of this column. -1: none. */
   split: number;
+  /** Columns for company, department, phone and notes; -1: none. */
+  extra: Record<ExtraField, number>;
 }
 
 const HAS_MAIL = /[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+/;
@@ -25,7 +27,14 @@ const FIRST = /^(first ?name|given ?name|vorname|prénom|prenom|nombre|nome|voor
 const LAST = /^(last ?name|family ?name|surname|nachname|familienname|nom( de famille)?|apellidos?|cognome|achternaam|efternamn)$/i;
 const FULL = /^(name|full ?name|display ?name|anzeigename|vollständiger name|kontakt|contact|nom complet|nombre completo|nom d'affichage|teilnehmer|person|empfänger|recipient)$/i;
 const EMAIL = /(e-?mail|mail|courriel|correo|adresse|address)/i;
-const LIST = /^(list|liste|lista|lists|listen|group|groups|gruppe|gruppen|groupe|groupes|grupo|grupos|verteiler|verteilerliste|distribution( list)?|mailing ?list|abteilung|department|département|departamento|category|categories|kategorie|kategorien|catégorie|categoría|labels?|team|teams|klasse|class|tags?)$/i;
+const LIST = /^(list|liste|lista|lists|listen|group|groups|gruppe|gruppen|groupe|groupes|grupo|grupos|verteiler|verteilerliste|distribution( list)?|mailing ?list|category|categories|kategorie|kategorien|catégorie|categoría|labels?|team|teams|klasse|class|tags?)$/i;
+
+const EXTRA_HEADS: Record<ExtraField, RegExp> = {
+  company: /^(company|company name|organi[sz]ation( name)?|firma|unternehmen|firmenname|organisation|entreprise|société|societe|empresa|compañía|compania|organización)$/i,
+  department: /^(department|organi[sz]ation department|abteilung|bereich|département|service|departamento)$/i,
+  phone: /^(phone|telephone|tel|mobile|cell|business phone|work phone|phone 1 - value|telefon|tel\.?|handy|mobil|mobiltelefon|téléphone|telephone|portable|teléfono|telefono|móvil|movil)$/i,
+  notes: /^(notes?|comments?|remarks?|notiz(en)?|bemerkung(en)?|kommentar|anmerkung(en)?|remarques?|commentaires?|notas?|comentarios?|observaciones)$/i,
+};
 
 /** The tables of a file; plain text becomes a table of name and address. */
 export function fileTables(file: ImportFile): Table[] {
@@ -92,11 +101,17 @@ export function guessFor(file: ImportFile, tables: Table[], index: number): Mapp
     if (before.filter((c) => c && !c.includes("@") && !/\d{3}/.test(c)).length > before.length / 2) name = email - 1;
   }
 
-  let split = heads.findIndex((h, i) => i !== email && i !== name && i !== name2 && LIST.test(h));
+  const taken = new Set([email, name, name2]);
+  const extra = {} as Record<ExtraField, number>;
+  for (const f of EXTRA_FIELDS) {
+    extra[f] = heads.findIndex((h, i) => !taken.has(i) && EXTRA_HEADS[f].test(h));
+    if (extra[f] >= 0) taken.add(extra[f]);
+  }
+  let split = heads.findIndex((h, i) => !taken.has(i) && LIST.test(h));
   if ((file.kind === "vcard" || file.kind === "ldif") && cols >= 3) {
     split = table.rows.slice(1).some((r) => (r[2] ?? "").trim()) ? 2 : -1;
   }
-  return { table: index, header, email, name, name2, split };
+  return { table: index, header, email, name, name2, split, extra };
 }
 
 /** Values of a list cell: "Team; Board", Google's "Team ::: Board". */
@@ -132,6 +147,12 @@ export function build(table: Table, m: Mapping, previewSize = 200): Built {
     }
     const given = cleanName([m.name >= 0 ? row[m.name] : "", m.name2 >= 0 ? row[m.name2] : ""].filter(Boolean).join(" "));
     const lists = m.split >= 0 ? splitValues(row[m.split]) : [];
+    const extra: Partial<Record<ExtraField, string>> = {};
+    for (const f of EXTRA_FIELDS) {
+      const col = m.extra?.[f] ?? -1;
+      const v = col >= 0 ? (row[col] ?? "").trim() : "";
+      if (v) extra[f] = v;
+    }
     const found = parseAddresses(cell);
     if (!found.length) {
       out.invalid.push({ line, text: cell });
@@ -154,7 +175,7 @@ export function build(table: Table, m: Mapping, previewSize = 200): Built {
         for (const l of lists) if (!known.lists.includes(l)) known.lists.push(l);
         continue;
       }
-      const r: ImportRow = { email: p.email, name, lists: [...lists] };
+      const r: ImportRow = { email: p.email, name, lists: [...lists], ...(Object.keys(extra).length ? { extra } : {}) };
       seen.set(key, r);
       out.rows.push(r);
     }

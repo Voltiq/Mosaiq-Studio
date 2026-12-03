@@ -48,6 +48,13 @@ protected your PC": choose **More info › Run anyway**.
   for one contact group are split into parts.
 - **Thunderbird**: a "Mosaiq Studio" address book with one mailing list per list, in the profiles you
   choose. It is read-only in Thunderbird, so your lists are only edited in one place.
+- **Smart lists** that fill themselves from other lists and from people's details ("everyone in Customers
+  or Newsletter, not in Partners, whose company is Nordwind"), kept up to date with every change.
+- **Company, department, phone and notes** for each person, from imports or typed in; searchable, filterable
+  and part of every export and mail app.
+- **History** of every list: who joined and left, and when; go back to any earlier state.
+- **Check addresses** before a mailing: typos like `gmial.com` with one-click fixes, and domains that don't
+  exist or take no mail (DNS lookup of the domain names only, on request).
 - **Live address book (CardDAV)** for Thunderbird, eM Client, Evolution, and Outlook with CalDav
   Synchronizer: add it once, and every change reaches the app by itself, lists included as contact groups.
 - **Kept up to date by themselves**: switch an app on under **Mail apps**, and every change is synced a few
@@ -61,7 +68,7 @@ protected your PC": choose **More info › Run anyway**.
 
 Your lists stay on your PC (`%APPDATA%\com.volti.mosaiq-studio`), saved on every change, with the previous
 version and a daily copy for two weeks kept as backups. The only network request is the update check
-against this repository's releases; the live address book, when you switch it on, listens on this PC only
+against this repository's releases (and, when you check addresses, a DNS lookup of their domain names); the live address book, when you switch it on, listens on this PC only
 (127.0.0.1) and asks for a password.
 
 ### How the mail apps are reached

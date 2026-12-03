@@ -887,14 +887,15 @@ mod tests {
         Library {
             version: 1,
             contacts: vec![
-                Contact { id: "0f8fad5b-d9cb-469f-a165-70867728950e".into(), email: "anna@x.de".into(), name: "Anna Müller".into() },
-                Contact { id: "b".into(), email: "ben@x.de".into(), name: "Ben & Co <B>".into() },
+                Contact { id: "0f8fad5b-d9cb-469f-a165-70867728950e".into(), email: "anna@x.de".into(), name: "Anna Müller".into(), ..Default::default() },
+                Contact { id: "b".into(), email: "ben@x.de".into(), name: "Ben & Co <B>".into(), ..Default::default() },
             ],
             lists: vec![
                 MailList { id: "11111111-1111-4111-8111-111111111111".into(), name: "Team".into(), description: "Alle".into(), members: vec!["0f8fad5b-d9cb-469f-a165-70867728950e".into(), "b".into()], ..Default::default() },
                 MailList { id: "22222222-2222-4222-8222-222222222222".into(), name: "Vorstand".into(), members: vec!["b".into()], ..Default::default() },
             ],
             blocked: vec![],
+            ..Default::default()
         }
     }
 

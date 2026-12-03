@@ -85,7 +85,8 @@ export function ListPicker({
   const shown = useMemo(
     () =>
       lists
-        .filter((l) => l.id !== exclude && l.name.toLowerCase().includes(q.trim().toLowerCase()))
+        // Smart lists fill themselves: nobody can be put into one by hand.
+        .filter((l) => !l.rule && l.id !== exclude && l.name.toLowerCase().includes(q.trim().toLowerCase()))
         .sort((a, b) => compareNames(a.name, b.name)),
     [lists, exclude, q],
   );
