@@ -78,7 +78,7 @@ Seznamy se ukládají při každé změně. Předchozí verze a jedna kopie denn
 
 Zapněte **Outlook** v části **Poštovní aplikace**. Každý seznam se stane skupinou kontaktů a každá osoba kontaktem ve složce kontaktů s názvem *Mosaiq Studio*. Pár sekund po každé změně se Outlook aktualizuje. Napište název seznamu do pole **Komu** a Outlook doplní všechny.
 
-- **Účet** volí schránku nebo datový soubor, do kterého seznamy půjdou.
+- **Účet** volí schránku nebo datový soubor, do kterého seznamy půjdou. Nový Outlook nabízí seznam, jen když píšete z účtu, ve kterém je: s volbou **Všechny účty** se seznamy dostanou do každého nastaveného účtu, takže jsou k dispozici, ať píšete z kteréhokoli.
 - **Umístit seznamy** volí mezi vlastní složkou, skupinami v Kontaktech s lidmi v *Mosaiq Studio*, nebo vším v Kontaktech.
 - **Kategorie v barvách seznamů** dá každé skupině a jejím lidem kategorii s názvem seznamu.
 

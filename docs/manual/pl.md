@@ -78,7 +78,7 @@ Listy są zapisywane przy każdej zmianie. Poprzednia wersja i jedna kopia dzien
 
 Włącz **Outlook** w sekcji **Aplikacje pocztowe**. Każda lista staje się grupą kontaktów, a każda osoba kontaktem w folderze kontaktów o nazwie *Mosaiq Studio*. Kilka sekund po każdej zmianie Outlook jest aktualizowany. Wpisz nazwę listy w polu **Do**, a Outlook wstawi wszystkich.
 
-- **Konto** wybiera skrzynkę lub plik danych, do którego trafiają listy.
+- **Konto** wybiera skrzynkę lub plik danych, do którego trafiają listy. Nowy Outlook podpowiada listę tylko wtedy, gdy piszesz z konta, w którym się znajduje: przy **Wszystkie konta** listy trafiają do każdego skonfigurowanego konta, więc są dostępne niezależnie od tego, z którego piszesz.
 - **Umieść listy** wybiera między własnym folderem, grupami w Kontaktach z osobami w *Mosaiq Studio* albo wszystkim w Kontaktach.
 - **Kategorie w kolorach list** nadaje każdej grupie i jej osobom kategorię o nazwie listy.
 

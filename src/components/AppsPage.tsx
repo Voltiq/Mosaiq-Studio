@@ -12,7 +12,7 @@ import { locale, t } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import { loadOutlookStores, outlookOptions, refreshStatus, setOutlookPlace, setPrefs, syncOutlook, syncThunderbird, useSync, type AppState } from "../lib/sync";
 import { toast } from "../lib/toast";
-import type { DavStatus, ExportFormat, OlLayout, OlStore } from "../lib/types";
+import { ALL_ACCOUNTS, type DavStatus, type ExportFormat, type OlLayout, type OlStore } from "../lib/types";
 import { cx } from "../lib/utils";
 import { AppHeader, Notes, Section, Stat, Stats } from "./AppParts";
 import { CarddavPanel, DavState, useDav } from "./CarddavCard";
@@ -74,14 +74,44 @@ const GUIDES: { app: () => string; format: ExportFormat; how: () => string }[] =
   { app: () => t("Excel"), format: "xlsx", how: () => t("One sheet per list, with name and address.") },
 ];
 
+/** An account's name, with what kind it is when that matters for the new Outlook. */
+function storeLabel(s: OlStore): string {
+  if (!s.account) return s.exchange ? t("{0} (shared mailbox)", s.name) : t("{0} (data file)", s.name);
+  return s.exchange ? s.name : t("{0} (this PC only)", s.name);
+}
+
 /** The accounts to choose from; until Outlook has been asked, just the current choice. */
 function storeOptions(stores: OlStore[] | null, current: string): { value: string; label: string }[] {
-  if (!stores) return [{ value: current, label: current ? t("Chosen account") : t("Default account") }];
+  if (!stores) return [{ value: current, label: current === ALL_ACCOUNTS ? t("All accounts") : current ? t("Chosen account") : t("Default account") }];
   const def = stores.find((s) => s.isDefault);
-  const out = [{ value: "", label: def ? t("{0} (default)", def.name) : t("Default account") }];
-  for (const s of stores) if (!s.isDefault) out.push({ value: s.id, label: s.name });
-  if (current && !stores.some((s) => s.id === current)) out.push({ value: current, label: t("Account no longer in Outlook") });
+  const accounts = stores.filter((s) => s.account);
+  const out = [{ value: "", label: def ? t("{0} (default)", storeLabel(def)) : t("Default account") }];
+  if (accounts.length > 1 || current === ALL_ACCOUNTS) out.push({ value: ALL_ACCOUNTS, label: t("All accounts ({0})", accounts.length) });
+  for (const s of stores) if (!s.isDefault) out.push({ value: s.id, label: storeLabel(s) });
+  if (current && current !== ALL_ACCOUNTS && !stores.some((s) => s.id === current)) out.push({ value: current, label: t("Account no longer in Outlook") });
   return out;
+}
+
+/** What the account choice means for the new Outlook, which suggests only lists of the account you write from. */
+function accountHint(stores: OlStore[] | null, current: string): { text: string; warn: boolean } | null {
+  if (!stores) return null;
+  const local = (list: OlStore[]) => list.filter((s) => !s.exchange).map((s) => s.name);
+  if (current === ALL_ACCOUNTS) {
+    const here = local(stores.filter((s) => s.account));
+    const text = t("The lists go into every account, so the new Outlook suggests them whichever account you write from.");
+    return { text: here.length ? `${text} ${t("{0} keeps its contacts on this PC only: the new Outlook doesn't see them there.", here.join(", "))}` : text, warn: false };
+  }
+  const chosen = current ? stores.find((s) => s.id === current) : stores.find((s) => s.isDefault);
+  if (!chosen) return null;
+  if (!chosen.exchange)
+    return {
+      text: t("{0} keeps its contacts on this PC only: the new Outlook and Outlook on the web don't see lists there. Choose an Exchange or Microsoft 365 account, or All accounts.", chosen.name),
+      warn: true,
+    };
+  if (!chosen.account)
+    return { text: t("The new Outlook doesn't suggest lists from a shared mailbox. Choose one of your own accounts, or All accounts."), warn: true };
+  if (!chosen.isDefault) return { text: t("The new Outlook suggests these lists only when you write from {0}. To have them in every account, choose All accounts.", chosen.name), warn: true };
+  return null;
 }
 
 type AppId = "outlook" | "thunderbird" | "carddav" | "others";
@@ -255,6 +285,12 @@ function OutlookPanel({ showDialog, onImportFrom, onOthers }: { showDialog: (d: 
   const prefs = sync.prefs;
   const total = library.lists.length;
   const installed = !!ol?.installed;
+  const hint = accountHint(sync.outlookStores, prefs.outlookStore);
+  const stores = sync.outlookStores;
+  const accountName =
+    prefs.outlookStore === ALL_ACCOUNTS
+      ? t("All accounts ({0})", stores ? stores.filter((s) => s.account).length : "…")
+      : ((prefs.outlookStore ? stores?.find((s) => s.id === prefs.outlookStore) : stores?.find((s) => s.isDefault))?.name ?? t("Default account"));
 
   function outlookOn(on: boolean) {
     setPrefs({ outlook: on });
@@ -343,6 +379,7 @@ function OutlookPanel({ showDialog, onImportFrom, onOthers }: { showDialog: (d: 
             <Stat label={t("Where")} wide>
               {where}
             </Stat>
+            <Stat label={t("Account")}>{accountName}</Stat>
             <Stat label={t("Last synced")}>{ago(sync.outlook.last)}</Stat>
             <Stat label={t("Version")}>{ol?.version ? t("Outlook {0} (classic)", ol.version === "16" ? "2016 – 365" : ol.version) : t("Classic")}</Stat>
           </Stats>
@@ -357,6 +394,7 @@ function OutlookPanel({ showDialog, onImportFrom, onOthers }: { showDialog: (d: 
                 <label className="field">
                   <span className="field-label">{t("Account")}</span>
                   <Select label={t("Account")} value={prefs.outlookStore} options={storeOptions(sync.outlookStores, prefs.outlookStore)} onChange={(outlookStore) => void setOutlookPlace({ outlookStore })} />
+                  {hint && <span className={cx("ad-hint", hint.warn && "is-warn")}>{hint.text}</span>}
                 </label>
                 <label className="field">
                   <span className="field-label">{t("Put the lists")}</span>
@@ -386,6 +424,7 @@ function OutlookPanel({ showDialog, onImportFrom, onOthers }: { showDialog: (d: 
           <Section title={t("Good to know")}>
             <Notes
               items={[
+                t("A new list goes to Outlook once it has addresses and you have stopped changing it for a few seconds, so it arrives complete."),
                 t("Outlook may ask once whether Mosaiq Studio may access it; choose Allow. It doesn't have to be open: it starts in the background for a sync."),
                 prefs.outlookLayout === "own"
                   ? t("The new Outlook shows the lists when you type their name in To, and the people under People › Mosaiq Studio; it lists only contact lists from your main Contacts folder under “Your contact lists”.")

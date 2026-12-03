@@ -156,7 +156,7 @@ export function installMockBackend() {
     outlook_status: () => ({ installed: true, running: false, version: "16", newOutlook: false }),
     outlook_sync: async () => {
       await wait(1400);
-      return { ok: true, error: null, created: 1, updated: 2, removed: 0, unchanged: 1, parts: 4, skipped: [] };
+      return { ok: true, error: null, created: 1, updated: 2, removed: 0, unchanged: 1, parts: 4, skipped: [], moved: 0, waiting: 0 };
     },
     outlook_remove: async () => {
       await wait(800);
@@ -178,9 +178,9 @@ export function installMockBackend() {
     outlook_stores: async () => {
       await wait(700);
       return [
-        { id: "store-1", name: "alex@firma.de", isDefault: true, exchange: true },
-        { id: "store-2", name: "Team Vertrieb (shared)", isDefault: false, exchange: true },
-        { id: "store-3", name: "alex@gmail.com", isDefault: false, exchange: false },
+        { id: "store-1", name: "alex@firma.de", isDefault: true, exchange: true, account: true },
+        { id: "store-2", name: "Team Vertrieb", isDefault: false, exchange: true, account: false },
+        { id: "store-3", name: "alex@gmail.com", isDefault: false, exchange: false, account: true },
       ];
     },
     outlook_groups: async () => {

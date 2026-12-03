@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.5.2 — 2026-12-03
+
+Lists reach the new Outlook complete, and in every account if you like.
+
+### Fixed
+- A new list showed up in the new Outlook as an empty contact list. The new Outlook keeps showing the first
+  version of a group it sees for a while, so a new list now goes to Outlook only once it has addresses and
+  you have stopped changing it for a few seconds. A list without addresses gets no group at all.
+- After choosing another account under **Account**, the lists were nowhere to be found when writing from
+  your usual account: the new Outlook suggests only the lists of the account you write from. Now only the
+  accounts you no longer chose lose the lists, and the panel says what your choice means.
+
+### Added
+- **All accounts** under **Account**: the lists go into every account set up in Outlook, so the new Outlook
+  suggests them whichever account you write from. Shared mailboxes and extra data files are left out.
+- The account list says which entries are shared mailboxes, data files, or accounts that keep their
+  contacts on this PC only (like IMAP accounts), which the new Outlook can't see.
+
 ## 1.5.1 — 2026-12-03
 
 The Mail apps page, rearranged so everything is easy to find.

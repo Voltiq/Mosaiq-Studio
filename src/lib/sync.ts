@@ -9,7 +9,7 @@ import * as api from "./api";
 import { t } from "./i18n";
 import { onSaved } from "./store";
 import { toast } from "./toast";
-import type { OlLayout, OlOptions, OlStatus, OlStore, TbStatus } from "./types";
+import { ALL_ACCOUNTS, type OlLayout, type OlOptions, type OlStatus, type OlStore, type TbStatus } from "./types";
 
 export type App = "outlook" | "thunderbird";
 
@@ -156,6 +156,10 @@ function failed(app: App, e: unknown, quiet: boolean) {
   }
 }
 
+/** A new list waits this long after its last change before it goes to Outlook (a bit more than Rust's SETTLE_MS). */
+const SETTLE_MS = 16_000;
+let settleTimer: number | undefined;
+
 /** Writes every list to Outlook now. `quiet`: an automatic sync, which only speaks up about a new problem. */
 export async function syncOutlook(quiet = false): Promise<boolean> {
   if (state.outlook.busy) {
@@ -167,11 +171,17 @@ export async function syncOutlook(quiet = false): Promise<boolean> {
     const r = await api.outlookSync(outlookOptions());
     const skipped = r.skipped.length ? t("Outlook couldn't use {0} addresses: {1}", r.skipped.length, r.skipped.slice(0, 5).join(", ")) : null;
     finished("outlook", skipped);
+    // New lists still being changed go once they have settled: one more sync then.
+    if (r.waiting > 0) {
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => void syncOutlook(true), SETTLE_MS);
+    }
     if (!quiet) {
+      const waiting = r.waiting ? ` ${r.waiting === 1 ? t("1 new list follows in a few seconds.") : t("{0} new lists follow in a few seconds.", r.waiting)}` : "";
       toast({
         kind: skipped ? "warning" : "success",
         title: t("Outlook is up to date"),
-        description: skipped ?? t("{0} new, {1} changed, {2} removed, {3} unchanged.", r.created, r.updated, r.removed, r.unchanged),
+        description: skipped ?? t("{0} new, {1} changed, {2} removed, {3} unchanged.", r.created, r.updated, r.removed, r.unchanged) + waiting,
       });
     }
     return true;
@@ -264,13 +274,28 @@ export async function setOutlookPlace(patch: Partial<Pick<Prefs, "outlookStore" 
   setPrefs(patch);
   if (!state.prefs.outlook || !state.outlookStatus?.installed) return;
   if (before.storeId !== state.prefs.outlookStore) {
+    // Only the accounts that are no longer chosen lose the lists (all of them, if that can't be told).
+    const was = accountsOf(before.storeId);
+    const now = accountsOf(state.prefs.outlookStore);
+    const drop = was && now ? was.filter((id) => !now.includes(id)) : [before.storeId];
     setApp("outlook", { busy: true });
-    try {
-      await api.outlookRemove(before);
-    } catch (e) {
-      toast({ kind: "warning", title: t("Couldn't take the lists out of the previous Outlook account"), description: api.errorText(e) });
+    for (const storeId of drop) {
+      try {
+        await api.outlookRemove({ ...before, storeId });
+      } catch (e) {
+        toast({ kind: "warning", title: t("Couldn't take the lists out of the previous Outlook account"), description: api.errorText(e) });
+      }
     }
     setApp("outlook", { busy: false });
   }
   void syncOutlook();
+}
+
+/** The accounts' ids a choice stands for ("" is the default account), or null while Outlook's accounts aren't known. */
+export function accountsOf(storeId: string): string[] | null {
+  const stores = state.outlookStores;
+  if (!stores) return storeId === ALL_ACCOUNTS ? null : [storeId];
+  const def = stores.find((s) => s.isDefault)?.id ?? "";
+  if (storeId === ALL_ACCOUNTS) return stores.filter((s) => s.account).map((s) => s.id);
+  return [storeId || def];
 }

@@ -40,6 +40,26 @@ pub struct Report {
     pub stores: Vec<Store>,
     /// Groups and contacts moved to where the layout now puts them.
     pub moved: usize,
+    /// New lists held back until they stop changing (see SETTLE_MS); another sync makes them.
+    pub waiting: usize,
+}
+
+impl Report {
+    fn add(&mut self, other: Report) {
+        self.created += other.created;
+        self.updated += other.updated;
+        self.removed += other.removed;
+        self.unchanged += other.unchanged;
+        self.parts += other.parts;
+        self.contacts += other.contacts;
+        self.moved += other.moved;
+        self.waiting = self.waiting.max(other.waiting);
+        for s in other.skipped {
+            if !self.skipped.contains(&s) {
+                self.skipped.push(s);
+            }
+        }
+    }
 }
 
 /// An Outlook account or data file the lists can go into.
@@ -50,13 +70,22 @@ pub struct Store {
     pub name: String,
     pub is_default: bool,
     pub exchange: bool,
+    /// The mailbox of an account set up in Outlook (not a shared mailbox or an extra data file).
+    pub account: bool,
 }
+
+/// `store_id` meaning every account set up in Outlook.
+pub const ALL: &str = "*";
+
+/// A new list waits this long after its last change before it goes to Outlook, so it arrives
+/// whole: the new Outlook keeps showing the first version of a group it saw for a while.
+pub const SETTLE_MS: f64 = 15_000.0;
 
 /// How the lists are written into Outlook (Mail apps › Outlook in the app).
 #[derive(Debug, Deserialize, Default, Clone)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Options {
-    /// The account / data file; empty for the default one.
+    /// The account / data file; empty for the default one, "*" for every account.
     pub store_id: String,
     /// "own": everything in the Mosaiq Studio folder; "groups-main": groups in Contacts, people in the
     /// Mosaiq Studio folder; "main": everything in Contacts.
@@ -102,6 +131,8 @@ struct Group {
     category: String,
     color: u8,
     members: Vec<GroupMember>,
+    /// Changed in the last few seconds: not made yet if it isn't in Outlook (an existing one is updated).
+    wait: bool,
 }
 
 /// Outlook's category colour (OlCategoryColor) closest to a list's colour tag.
@@ -128,6 +159,7 @@ struct GroupMember {
 
 /// What Outlook gets for each list: members once each, and a hash that changes when anything Outlook shows changes.
 fn groups(lists: &[Resolved], categories: bool) -> Vec<Group> {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as f64).unwrap_or(0.0);
     lists
         .iter()
         .map(|l| {
@@ -152,7 +184,8 @@ fn groups(lists: &[Resolved], categories: bool) -> Vec<Group> {
             }
             let hash = fnv(&parts);
             let name = if l.name.is_empty() { "List".to_string() } else { l.name.clone() };
-            Group { key: l.id.clone(), category: name.clone(), name, body: l.description.clone(), hash, color, members }
+            let wait = l.modified > 0.0 && now - l.modified < SETTLE_MS;
+            Group { key: l.id.clone(), category: name.clone(), name, body: l.description.clone(), hash, color, members, wait }
         })
         .collect()
 }
@@ -280,11 +313,34 @@ pub fn sync(lists: &[Resolved], options: &Options) -> Result<Report, String> {
     if !status().installed {
         return Err("Outlook (classic) isn't installed on this PC.".into());
     }
-    run("sync", lists, options)
+    each_store("sync", lists, options)
 }
 
 pub fn remove(options: &Options) -> Result<Report, String> {
-    run("remove", &[], options)
+    each_store("remove", &[], options)
+}
+
+/// Runs for the chosen account, or for every account's mailbox one after the other when "all" is chosen.
+/// A failing account doesn't stop the others; its error is reported with its name.
+fn each_store(mode: &str, lists: &[Resolved], options: &Options) -> Result<Report, String> {
+    if options.store_id != ALL {
+        return run(mode, lists, options);
+    }
+    let accounts: Vec<Store> = run("stores", &[], &Options::default())?.stores.into_iter().filter(|s| s.account).collect();
+    let mut total = Report { ok: true, ..Default::default() };
+    let mut errors = Vec::new();
+    for st in &accounts {
+        let one = Options { store_id: st.id.clone(), ..options.clone() };
+        match run(mode, lists, &one) {
+            Ok(r) => total.add(r),
+            Err(e) => errors.push(format!("{}: {e}", st.name)),
+        }
+    }
+    if errors.is_empty() {
+        Ok(total)
+    } else {
+        Err(errors.join("\n"))
+    }
 }
 
 /// The accounts and data files the lists can go into.
@@ -319,7 +375,7 @@ mod tests {
     #[test]
     fn groups_dedupe_and_hash_contents() {
         let m = |e: &str| Member { id: e.into(), email: e.into(), name: "".into(), ..Default::default() };
-        let a = Resolved { id: "l".into(), name: "A".into(), description: "".into(), color: String::new(), members: vec![m("x@y.de"), m("X@y.de"), m("z@y.de")] };
+        let a = Resolved { id: "l".into(), name: "A".into(), description: "".into(), color: String::new(), members: vec![m("x@y.de"), m("X@y.de"), m("z@y.de")], ..Default::default() };
         let g = groups(std::slice::from_ref(&a), false);
         assert_eq!(g[0].members.len(), 2);
         let mut b = a.clone();
@@ -329,11 +385,30 @@ mod tests {
     }
 
     #[test]
+    fn new_lists_wait_until_they_stop_changing() {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as f64;
+        let m = |e: &str| Member { id: e.into(), email: e.into(), name: "".into(), ..Default::default() };
+        let fresh = Resolved { id: "a".into(), name: "A".into(), members: vec![m("x@y.de")], modified: now - 2_000.0, ..Default::default() };
+        let settled = Resolved { id: "b".into(), name: "B".into(), members: vec![m("x@y.de")], modified: now - 60_000.0, ..Default::default() };
+        let old_file = Resolved { id: "c".into(), name: "C".into(), members: vec![m("x@y.de")], ..Default::default() };
+        let g = groups(&[fresh, settled, old_file], false);
+        assert_eq!(g.iter().map(|g| g.wait).collect::<Vec<_>>(), vec![true, false, false]);
+    }
+
+    #[test]
+    fn reports_from_several_accounts_add_up() {
+        let mut a = Report { ok: true, created: 1, skipped: vec!["x".into()], ..Default::default() };
+        a.add(Report { created: 2, updated: 1, waiting: 1, skipped: vec!["x".into(), "y".into()], ..Default::default() });
+        assert_eq!((a.created, a.updated, a.waiting), (3, 1, 1));
+        assert_eq!(a.skipped, vec!["x", "y"]);
+    }
+
+    #[test]
     fn people_once_per_address() {
         let m = |id: &str, e: &str| Member { id: id.into(), email: e.into(), name: id.into(), ..Default::default() };
         let lists = vec![
-            Resolved { id: "a".into(), name: "A".into(), description: "".into(), color: String::new(), members: vec![m("1", "x@y.de"), m("2", "z@y.de")] },
-            Resolved { id: "b".into(), name: "B".into(), description: "".into(), color: String::new(), members: vec![m("3", "X@y.de"), m("1", "x@y.de")] },
+            Resolved { id: "a".into(), name: "A".into(), description: "".into(), color: String::new(), members: vec![m("1", "x@y.de"), m("2", "z@y.de")], ..Default::default() },
+            Resolved { id: "b".into(), name: "B".into(), description: "".into(), color: String::new(), members: vec![m("3", "X@y.de"), m("1", "x@y.de")], ..Default::default() },
         ];
         let p = people(&lists);
         assert_eq!(p.iter().map(|p| p.key.as_str()).collect::<Vec<_>>(), vec!["1", "2"]);
@@ -343,7 +418,7 @@ mod tests {
 
     #[test]
     fn categories_change_the_hash_and_carry_the_colour() {
-        let l = Resolved { id: "l".into(), name: "Team".into(), description: "".into(), color: "teal".into(), members: vec![] };
+        let l = Resolved { id: "l".into(), name: "Team".into(), description: "".into(), color: "teal".into(), members: vec![], ..Default::default() };
         let off = groups(std::slice::from_ref(&l), false);
         let on = groups(std::slice::from_ref(&l), true);
         assert_ne!(off[0].hash, on[0].hash);

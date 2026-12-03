@@ -78,7 +78,7 @@ Dina listor sparas vid varje ändring. Föregående version och en kopia per dag
 
 Slå på **Outlook** under **E-postappar**. Varje lista blir en kontaktgrupp och varje person en kontakt, i en kontaktmapp som heter *Mosaiq Studio*. Några sekunder efter varje ändring uppdateras Outlook. Skriv en listas namn i **Till** så fyller Outlook i alla.
 
-- **Konto** väljer postlådan eller datafilen som listorna hamnar i.
+- **Konto** väljer postlådan eller datafilen som listorna hamnar i. Nya Outlook föreslår en lista bara när du skriver från kontot den ligger i: med **Alla konton** hamnar listorna i alla konton du har lagt till, så de finns där vilket konto du än skriver från.
 - **Lägg listorna** väljer mellan en egen mapp, grupper i Kontakter med personerna i *Mosaiq Studio*, eller allt i Kontakter.
 - **Kategorier i listornas färger** ger varje grupp och dess personer en kategori med listans namn.
 

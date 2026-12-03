@@ -78,7 +78,7 @@ Je lijsten worden bij elke wijziging opgeslagen. De vorige versie en twee weken 
 
 Zet **Outlook** aan onder **Mail-apps**. Elke lijst wordt een contactgroep en elke persoon een contact, in een contactenmap met de naam *Mosaiq Studio*. Een paar seconden na elke wijziging wordt Outlook bijgewerkt. Typ de naam van een lijst in **Aan** en Outlook vult iedereen in.
 
-- **Account** kiest de mailbox of het gegevensbestand waarin de lijsten komen.
+- **Account** kiest de mailbox of het gegevensbestand waarin de lijsten komen. De nieuwe Outlook stelt een lijst alleen voor als u schrijft vanuit het account waarin hij staat: met **Alle accounts** komen de lijsten in elk ingesteld account, zodat ze er zijn vanuit welk account u ook schrijft.
 - **Zet de lijsten** kiest tussen een eigen map, groepen in Contacten met de personen in *Mosaiq Studio*, of alles in Contacten.
 - **Categorieën in de kleuren van de lijsten** geeft elke groep en haar personen een categorie met de naam van de lijst.
 

@@ -341,8 +341,8 @@ mod tests {
         let anna = Member { id: "0f8fad5b-d9cb-469f-a165-70867728950e".into(), email: "anna@x.de".into(), name: "Anna Müller".into(), ..Default::default() };
         let ben = Member { id: "b".into(), email: "ben@x.de".into(), name: "".into(), ..Default::default() };
         vec![
-            Resolved { id: "l1".into(), name: "Team, Nord".into(), description: "Alle".into(), color: String::new(), members: vec![anna.clone(), ben] },
-            Resolved { id: "l2".into(), name: "Vorstand".into(), description: "".into(), color: String::new(), members: vec![anna] },
+            Resolved { id: "l1".into(), name: "Team, Nord".into(), description: "Alle".into(), color: String::new(), members: vec![anna.clone(), ben], ..Default::default() },
+            Resolved { id: "l2".into(), name: "Vorstand".into(), description: "".into(), color: String::new(), members: vec![anna], ..Default::default() },
         ]
     }
 

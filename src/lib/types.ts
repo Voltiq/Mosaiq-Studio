@@ -144,13 +144,18 @@ export interface OlStore {
   name: string;
   isDefault: boolean;
   exchange: boolean;
+  /** The mailbox of an account set up in Outlook (not a shared mailbox or an extra data file). */
+  account: boolean;
 }
+
+/** `storeId` for every account set up in Outlook. */
+export const ALL_ACCOUNTS = "*";
 
 /** Where in Outlook: "own" folder, groups in the main Contacts ("groups-main"), or everything there ("main"). */
 export type OlLayout = "own" | "groups-main" | "main";
 
 export interface OlOptions {
-  /** Empty for the default account. */
+  /** Empty for the default account, "*" for every account. */
   storeId: string;
   layout: OlLayout;
   categories: boolean;
@@ -166,6 +171,8 @@ export interface OlReport {
   parts: number;
   skipped: string[];
   moved: number;
+  /** New lists held back until they stop changing; the next sync makes them. */
+  waiting: number;
 }
 
 /** The CardDAV server on this PC. */

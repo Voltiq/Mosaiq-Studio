@@ -20,7 +20,10 @@
 #   storeId (the account / data file, empty for the default one),
 #   layout: "own" | "groups-main" | "main", categories (one per list, in its colour),
 #   contacts: [ { key, name, email, categories } ],
-#   groups: [ { key, name, body, hash, category, color, members: [ { name, email } ] } ] }
+#   groups: [ { key, name, body, hash, category, color, wait, members: [ { name, email } ] } ] }
+# A list with no members, or one still changing ("wait"), gets no new group yet: the new Outlook keeps
+# showing the first version of a group it saw for a while, so a group is only made once it is complete.
+# A group that is already there is always kept up to date.
 # Output: a UTF-8 JSON file with what was done, or the error. "read" leaves everything as it is and
 # returns every other contact group in Outlook: groups: [ { id, name, source, members: [ { name, email } ] } ].
 #
@@ -32,7 +35,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$result = [ordered]@{ ok = $true; error = $null; created = 0; updated = 0; removed = 0; unchanged = 0; parts = 0; contacts = 0; skipped = @(); groups = @(); stores = @(); moved = 0 }
+$result = [ordered]@{ ok = $true; waiting = 0; error = $null; created = 0; updated = 0; removed = 0; unchanged = 0; parts = 0; contacts = 0; skipped = @(); groups = @(); stores = @(); moved = 0 }
 
 function Finish {
     $json = $result | ConvertTo-Json -Compress -Depth 8
@@ -354,11 +357,17 @@ function Read-Stores {
     $out = [System.Collections.Generic.List[object]]::new()
     $defaultId = ''
     try { $defaultId = $script:ns.DefaultStore.StoreID } catch { }
+    # The mailboxes of the accounts set up in Outlook (not shared mailboxes or extra data files).
+    $accounts = @{}
+    foreach ($a in $script:ns.Accounts) {
+        try { $accounts[[string]$a.DeliveryStore.StoreID] = $true } catch { }
+    }
     foreach ($st in $script:ns.Stores) {
         try {
             $f = $st.GetDefaultFolder(10)
             if ($null -eq $f) { continue }
-            $out.Add([ordered]@{ id = [string]$st.StoreID; name = [string]$st.DisplayName; isDefault = ($st.StoreID -eq $defaultId); exchange = ($st.ExchangeStoreType -ne 3) })
+            $id = [string]$st.StoreID
+            $out.Add([ordered]@{ id = $id; name = [string]$st.DisplayName; isDefault = ($id -eq $defaultId); exchange = ($st.ExchangeStoreType -ne 3); account = $accounts.ContainsKey($id) })
         } catch { }
     }
     return , $out.ToArray()
@@ -551,6 +560,14 @@ try {
         $wanted[$g.key] = $true
         $parts = $existing[$g.key]
         if ($null -eq $parts) { $parts = [System.Collections.Generic.List[object]]::new() }
+        # Not in Outlook yet: made only once it has members and has stopped changing.
+        if ($parts.Count -eq 0) {
+            if (@($g.members).Count -eq 0) { continue }
+            if ($g.wait) {
+                $result.waiting++
+                continue
+            }
+        }
         $sorted = [System.Collections.Generic.List[object]]::new()
         foreach ($p in ($parts | Sort-Object { [int](Get-Prop $_ 'MosaiqPart') })) { $sorted.Add($p) }
         $same = $sorted.Count -gt 0

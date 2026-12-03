@@ -2945,3 +2945,17 @@ p.set-hint {
   font-size: var(--font-size-small);
   line-height: var(--line-height-small);
 }
+
+.ad-hint {
+  color: var(--text-subtle);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.ad-hint.is-warn {
+  padding: var(--space-100) var(--space-150);
+  border-left: 3px solid var(--warning, #d39a1d);
+  border-radius: var(--r-sm);
+  background: color-mix(in oklab, var(--warning, #d39a1d) 10%, transparent);
+  color: var(--text);
+}

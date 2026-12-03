@@ -100,7 +100,7 @@ pub struct Member {
 }
 
 /// A list with its members looked up.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Resolved {
     pub id: String,
@@ -109,6 +109,9 @@ pub struct Resolved {
     /// The list's colour tag (violet, blue…).
     pub color: String,
     pub members: Vec<Member>,
+    /// When the list last changed (milliseconds since 1970).
+    #[serde(default)]
+    pub modified: f64,
 }
 
 impl Library {
@@ -124,6 +127,7 @@ impl Library {
                 name: l.name.trim().to_string(),
                 description: l.description.trim().to_string(),
                 color: l.color.clone(),
+                modified: l.modified,
                 members: l
                     .members
                     .iter()
