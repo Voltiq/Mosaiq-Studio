@@ -757,4 +757,6 @@ export const es: Record<string, string> = {
   "1 new list follows in a few seconds.": "1 lista nueva llega en unos segundos.",
   "{0} new lists follow in a few seconds.": "{0} listas nuevas llegan en unos segundos.",
   "The new Outlook doesn't suggest lists from a shared mailbox. Choose one of your own accounts, or All accounts.": "El nuevo Outlook no sugiere listas de un buzón compartido. Elija una de sus propias cuentas, o Todas las cuentas.",
+  "In their own folder “Mosaiq Studio” (classic Outlook only)": "En su propia carpeta «Mosaiq Studio» (solo Outlook clásico)",
+  "The new Outlook, Outlook on the web and Teams only use contact lists in your main Contacts folder: there, lists in their own folder open empty.": "El nuevo Outlook, Outlook en la web y Teams solo usan las listas de contactos de su carpeta Contactos principal: allí, las listas en su propia carpeta se abren vacías.",
 };

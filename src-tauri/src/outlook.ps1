@@ -71,6 +71,35 @@ function Remove-ForGood($item, $prop, $key, $class) {
 
 function Remove-Group($item, $key) { Remove-ForGood $item 'MosaiqId' $key 'IPM.DistList' }
 
+# True if every item in the folder (and its subfolders) was made by this script.
+function Test-OnlyOurs($f) {
+    foreach ($it in @($f.Items)) {
+        if (-not ((Get-Prop $it 'MosaiqId') -or (Get-Prop $it 'MosaiqContact'))) { return $false }
+    }
+    foreach ($s in @($f.Folders)) { if (-not (Test-OnlyOurs $s)) { return $false } }
+    return $true
+}
+
+# Copies of the Mosaiq Studio folder in Deleted Items ("Mosaiq Studio", "Mosaiq Studio (2)", ...), left by
+# earlier versions when the lists were removed or moved to another account. Exchange keeps searching them:
+# the new Outlook and Teams then suggest every list several times, opening as empty contact lists. Those
+# holding only what this script made go for good; one with anything else in it is left alone.
+function Clear-Leftovers($deleted, $name) {
+    $pattern = '^' + [regex]::Escape($name) + '( \(\d+\))?$'
+    foreach ($f in @($deleted.Folders)) {
+        try {
+            if ($f.Name -match $pattern -and (Test-OnlyOurs $f)) { $f.Delete() }
+        } catch { }
+    }
+    # Single groups and contacts of ours there, too.
+    foreach ($prop in @('MosaiqId', 'MosaiqContact')) {
+        try {
+            $filter = '@SQL="http://schemas.microsoft.com/mapi/string/{00020329-0000-0000-C000-000000000046}/' + $prop + '/0x0000001F" IS NOT NULL'
+            foreach ($it in @($deleted.Items.Restrict($filter))) { try { $it.Delete() } catch { } }
+        } catch { }
+    }
+}
+
 # ----- Contacts -----
 
 function Set-Contact($c, $name, $email, $categories, $w) {
@@ -482,15 +511,16 @@ try {
     }
 
     if ($job.mode -eq 'remove') {
-        # Our groups and contacts in the main Contacts folder, then the Mosaiq Studio folder itself.
+        # Our groups and contacts, wherever they are, gone for good: a copy left in Deleted Items would
+        # keep being suggested by the new Outlook and Teams. The Mosaiq Studio folder goes once it is empty
+        # (it stays if you put something of your own in it).
         $groups = @{}; $people = @{}
         Find-Ours $contactsFolder $groups $people
+        Find-Ours $sub $groups $people
         foreach ($key in @($groups.Keys)) { foreach ($p in $groups[$key]) { Remove-Group $p $key }; $result.removed++ }
         foreach ($key in @($people.Keys)) { Remove-ForGood $people[$key] 'MosaiqContact' $key 'IPM.Contact' }
-        if ($sub) {
-            $sub.Delete()
-            $result.removed++
-        }
+        if ($sub -and $sub.Items.Count -eq 0 -and $sub.Folders.Count -eq 0) { try { $sub.Delete() } catch { } }
+        Clear-Leftovers $script:deletedItems $job.folderName
         Finish
     }
 
@@ -533,13 +563,8 @@ try {
     if ($layout -eq 'main' -and $sub -and $sub.Items.Count -eq 0) {
         try { $sub.Delete() } catch { }
     }
-    # An emptied Mosaiq Studio folder in Deleted Items (from the line above, now or in an earlier sync) goes
-    # for good. One that still holds something (after "Remove from Outlook") is left to be recovered.
-    try {
-        foreach ($f in @($script:deletedItems.Folders)) {
-            if ($f.Name -eq $job.folderName -and $f.Items.Count -eq 0 -and $f.Folders.Count -eq 0) { $f.Delete() }
-        }
-    } catch { }
+    # Mosaiq Studio folders in Deleted Items (from the line above, or left by earlier versions) go for good.
+    Clear-Leftovers $script:deletedItems $job.folderName
 
     # Contacts of your own in the people folder, by address: used instead of adding the same person again.
     $own = @{}

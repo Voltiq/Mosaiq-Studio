@@ -708,4 +708,6 @@ export const sv: Record<string, string> = {
   "1 new list follows in a few seconds.": "1 ny lista följer om några sekunder.",
   "{0} new lists follow in a few seconds.": "{0} nya listor följer om några sekunder.",
   "The new Outlook doesn't suggest lists from a shared mailbox. Choose one of your own accounts, or All accounts.": "Nya Outlook föreslår inte listor från en delad postlåda. Välj ett av dina egna konton, eller Alla konton.",
+  "In their own folder “Mosaiq Studio” (classic Outlook only)": "I en egen mapp ”Mosaiq Studio” (endast klassiska Outlook)",
+  "The new Outlook, Outlook on the web and Teams only use contact lists in your main Contacts folder: there, lists in their own folder open empty.": "Nya Outlook, Outlook på webben och Teams använder bara kontaktlistor i din huvudmapp Kontakter: listor i en egen mapp öppnas tomma där.",
 };

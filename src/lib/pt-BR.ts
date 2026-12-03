@@ -708,4 +708,6 @@ export const ptBR: Record<string, string> = {
   "1 new list follows in a few seconds.": "1 lista nova chega em alguns segundos.",
   "{0} new lists follow in a few seconds.": "{0} listas novas chegam em alguns segundos.",
   "The new Outlook doesn't suggest lists from a shared mailbox. Choose one of your own accounts, or All accounts.": "O novo Outlook não sugere listas de uma caixa compartilhada. Escolha uma das suas contas, ou Todas as contas.",
+  "In their own folder “Mosaiq Studio” (classic Outlook only)": "Na própria pasta “Mosaiq Studio” (só Outlook clássico)",
+  "The new Outlook, Outlook on the web and Teams only use contact lists in your main Contacts folder: there, lists in their own folder open empty.": "O novo Outlook, o Outlook na Web e o Teams só usam listas de contatos da pasta Contatos principal: ali, listas em uma pasta própria abrem vazias.",
 };

@@ -708,4 +708,6 @@ export const nl: Record<string, string> = {
   "1 new list follows in a few seconds.": "1 nieuwe lijst volgt over een paar seconden.",
   "{0} new lists follow in a few seconds.": "{0} nieuwe lijsten volgen over een paar seconden.",
   "The new Outlook doesn't suggest lists from a shared mailbox. Choose one of your own accounts, or All accounts.": "De nieuwe Outlook stelt geen lijsten uit een gedeeld postvak voor. Kies een van uw eigen accounts, of Alle accounts.",
+  "In their own folder “Mosaiq Studio” (classic Outlook only)": "In een eigen map “Mosaiq Studio” (alleen klassieke Outlook)",
+  "The new Outlook, Outlook on the web and Teams only use contact lists in your main Contacts folder: there, lists in their own folder open empty.": "De nieuwe Outlook, Outlook op het web en Teams gebruiken alleen contactlijsten uit uw hoofdmap Contacten: lijsten in een eigen map openen daar leeg.",
 };

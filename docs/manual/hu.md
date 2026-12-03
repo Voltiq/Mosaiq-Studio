@@ -79,7 +79,7 @@ A táblázat feletti **Ellenőrzés** átnézi a lista címeit (a **Minden névj
 Kapcsolja be az **Outlookot** a **Levelezőprogramok** oldalon. Minden lista névjegycsoport, minden személy névjegy lesz egy *Mosaiq Studio* nevű névjegymappában. Minden módosítás után néhány másodperccel az Outlook frissül. Írja be egy lista nevét a **Címzett** mezőbe, és az Outlook mindenkit kitölt.
 
 - A **Fiók** kiválasztja a postafiókot vagy adatfájlt, ahová a listák kerülnek. Az új Outlook csak akkor ajánl fel egy listát, ha abból a fiókból ír, amelyben van: a **Minden fiók** választásával a listák minden beállított fiókba bekerülnek, így bármelyikből ír, ott vannak.
-- **A listák helye** választ a saját mappa, a Névjegyekben lévő csoportok és a *Mosaiq Studio* mappában lévő személyek, illetve a minden a Névjegyekben lehetőségek között.
+- **A listák helye** választ a saját mappa, a Névjegyekben lévő csoportok és a *Mosaiq Studio* mappában lévő személyek, illetve a minden a Névjegyekben lehetőségek között. Az új Outlookhoz, a webes Outlookhoz és a Teamshez az utolsó kettő közül válasszon: ezek csak a fő Névjegyek mappa névjegylistáit használják.
 - A **Kategóriák a listák színeiben** minden csoportnak és tagjainak a lista nevét viselő kategóriát ad.
 
 Ez a klasszikus Outlookkal működik. Exchange- vagy Microsoft 365-postafióknál az új Outlook és a webes Outlook ugyanazokat a csoportokat mutatja. Az Outlook egyszer megkérdezheti, hozzáférhet-e a Mosaiq Studio: válassza az *Engedélyezés* lehetőséget.

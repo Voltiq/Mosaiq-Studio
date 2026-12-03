@@ -79,7 +79,7 @@ Ihre Listen werden bei jeder Änderung gespeichert. Die vorige Fassung und zwei 
 Schalten Sie unter **Mail-Apps** **Outlook** ein. Jede Liste wird eine Kontaktgruppe und jede Person ein Kontakt, in einem Kontaktordner namens *Mosaiq Studio*. Wenige Sekunden nach jeder Änderung wird Outlook aktualisiert. Tippen Sie den Namen einer Liste in **An**, und Outlook setzt alle ein.
 
 - **Konto** wählt das Postfach oder die Datendatei, in die die Listen kommen. Das neue Outlook schlägt eine Liste nur vor, wenn Sie von dem Konto schreiben, in dem sie liegt: Mit **Alle Konten** kommen die Listen in jedes eingerichtete Konto und sind da, egal von welchem Sie schreiben.
-- **Listen ablegen** wählt zwischen eigenem Ordner, Gruppen in Kontakte mit den Personen in *Mosaiq Studio* oder allem in Kontakte.
+- **Listen ablegen** wählt zwischen eigenem Ordner, Gruppen in Kontakte mit den Personen in *Mosaiq Studio* oder allem in Kontakte. Für das neue Outlook, Outlook im Web und Teams wählen Sie eine der letzten beiden: Sie verwenden nur Kontaktlisten im Hauptordner Kontakte.
 - **Kategorien in den Farben der Listen** gibt jeder Gruppe und ihren Personen eine Kategorie mit dem Namen der Liste.
 
 Das funktioniert mit dem klassischen Outlook. Mit einem Exchange- oder Microsoft-365-Postfach zeigen das neue Outlook und Outlook im Web dieselben Gruppen. Outlook fragt eventuell einmal, ob Mosaiq Studio zugreifen darf: Wählen Sie *Zulassen*.

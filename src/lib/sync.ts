@@ -45,6 +45,11 @@ export interface SyncState {
 }
 
 const KEY = "mosaiq-studio.sync";
+/**
+ * Version of the stored layout. Before 2 the default was "own", but the new Outlook, Outlook on the web
+ * and Teams only use contact lists in the main Contacts folder: "own" is moved to "groups-main" once.
+ */
+const LAYOUT_VERSION = 2;
 /** Wait this long after a save before syncing, so a burst of edits becomes one sync (Settings › Mail apps). */
 const options = { delay: 1200, alerts: true };
 
@@ -61,11 +66,11 @@ function loadPrefs(): Prefs {
       thunderbird: s.thunderbird === true,
       profiles: Array.isArray(s.profiles) ? s.profiles.filter((p: unknown) => typeof p === "string") : [],
       outlookStore: typeof s.outlookStore === "string" ? s.outlookStore : "",
-      outlookLayout: ["own", "groups-main", "main"].includes(s.outlookLayout) ? s.outlookLayout : "own",
+      outlookLayout: !["own", "groups-main", "main"].includes(s.outlookLayout) || (s.outlookLayout === "own" && s.layoutVersion !== LAYOUT_VERSION) ? "groups-main" : s.outlookLayout,
       outlookCategories: s.outlookCategories === true,
     };
   } catch {
-    return { outlook: false, thunderbird: false, profiles: [], outlookStore: "", outlookLayout: "own", outlookCategories: false };
+    return { outlook: false, thunderbird: false, profiles: [], outlookStore: "", outlookLayout: "groups-main", outlookCategories: false };
   }
 }
 
@@ -119,7 +124,7 @@ export function useSync(): SyncState {
 export function setPrefs(patch: Partial<Prefs>) {
   set({ prefs: { ...state.prefs, ...patch } });
   try {
-    localStorage.setItem(KEY, JSON.stringify(state.prefs));
+    localStorage.setItem(KEY, JSON.stringify({ ...state.prefs, layoutVersion: LAYOUT_VERSION }));
   } catch {
     // Not remembered.
   }

@@ -402,12 +402,17 @@ function OutlookPanel({ showDialog, onImportFrom, onOthers }: { showDialog: (d: 
                     label={t("Put the lists")}
                     value={prefs.outlookLayout}
                     options={[
-                      { value: "own" as OlLayout, label: t("In their own folder “Mosaiq Studio”") },
                       { value: "groups-main" as OlLayout, label: t("Groups in Contacts, people in “Mosaiq Studio”") },
                       { value: "main" as OlLayout, label: t("Everything in Contacts") },
+                      { value: "own" as OlLayout, label: t("In their own folder “Mosaiq Studio” (classic Outlook only)") },
                     ]}
                     onChange={(outlookLayout) => void setOutlookPlace({ outlookLayout })}
                   />
+                  {prefs.outlookLayout === "own" && (
+                    <span className="ad-hint is-warn">
+                      {t("The new Outlook, Outlook on the web and Teams only use contact lists in your main Contacts folder: there, lists in their own folder open empty.")}
+                    </span>
+                  )}
                 </label>
                 <div className="ad-option">
                   <div className="settings-label">

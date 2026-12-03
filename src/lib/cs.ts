@@ -708,4 +708,6 @@ export const cs: Record<string, string> = {
   "1 new list follows in a few seconds.": "1 nový seznam následuje za několik sekund.",
   "{0} new lists follow in a few seconds.": "Nové seznamy ({0}) následují za několik sekund.",
   "The new Outlook doesn't suggest lists from a shared mailbox. Choose one of your own accounts, or All accounts.": "Nový Outlook nenabízí seznamy ze sdílené poštovní schránky. Zvolte jeden ze svých účtů, případně Všechny účty.",
+  "In their own folder “Mosaiq Studio” (classic Outlook only)": "Do vlastní složky „Mosaiq Studio“ (jen klasický Outlook)",
+  "The new Outlook, Outlook on the web and Teams only use contact lists in your main Contacts folder: there, lists in their own folder open empty.": "Nový Outlook, Outlook na webu a Teams používají jen seznamy kontaktů z hlavní složky Kontakty: seznamy ve vlastní složce se tam otevřou prázdné.",
 };

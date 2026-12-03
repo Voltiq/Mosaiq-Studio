@@ -251,7 +251,7 @@ fn run(mode: &str, lists: &[Resolved], options: &Options) -> Result<Report, Stri
 
     let layout = match options.layout.as_str() {
         "groups-main" | "main" => options.layout.as_str(),
-        _ => "own",
+        _ => "groups-main",
     };
     let job = Job {
         mode,

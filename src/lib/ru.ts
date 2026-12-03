@@ -708,4 +708,6 @@ export const ru: Record<string, string> = {
   "1 new list follows in a few seconds.": "1 новый список появится через несколько секунд.",
   "{0} new lists follow in a few seconds.": "Новые списки ({0}) появятся через несколько секунд.",
   "The new Outlook doesn't suggest lists from a shared mailbox. Choose one of your own accounts, or All accounts.": "Новый Outlook не предлагает списки из общего почтового ящика. Выберите одну из своих учётных записей или «Все учётные записи».",
+  "In their own folder “Mosaiq Studio” (classic Outlook only)": "В собственной папке «Mosaiq Studio» (только классический Outlook)",
+  "The new Outlook, Outlook on the web and Teams only use contact lists in your main Contacts folder: there, lists in their own folder open empty.": "Новый Outlook, Outlook в Интернете и Teams используют только списки контактов из основной папки «Контакты»: списки в собственной папке открываются там пустыми.",
 };

@@ -79,7 +79,7 @@ Suas listas são salvas a cada alteração. A versão anterior e uma cópia por 
 Ative o **Outlook** em **Apps de e-mail**. Cada lista vira um grupo de contatos e cada pessoa um contato, em uma pasta de contatos chamada *Mosaiq Studio*. Poucos segundos depois de cada alteração, o Outlook é atualizado. Digite o nome de uma lista em **Para** e o Outlook preenche todos.
 
 - **Conta** escolhe a caixa de correio ou o arquivo de dados para onde vão as listas. O novo Outlook só sugere uma lista quando você escreve a partir da conta em que ela está: com **Todas as contas**, as listas vão para todas as contas configuradas e ficam disponíveis em qualquer conta que você usar para escrever.
-- **Colocar as listas** escolhe entre uma pasta própria, grupos em Contatos com as pessoas em *Mosaiq Studio*, ou tudo em Contatos.
+- **Colocar as listas** escolhe entre uma pasta própria, grupos em Contatos com as pessoas em *Mosaiq Studio*, ou tudo em Contatos. Para o novo Outlook, o Outlook na Web e o Teams, escolha uma das duas últimas: eles só usam listas de contatos da pasta Contatos principal.
 - **Categorias nas cores das listas** dá a cada grupo e às suas pessoas uma categoria com o nome da lista.
 
 Isso funciona com o Outlook clássico. Com uma caixa de correio Exchange ou Microsoft 365, o novo Outlook e o Outlook na Web mostram os mesmos grupos. O Outlook pode perguntar uma vez se o Mosaiq Studio pode acessá-lo: escolha *Permitir*.

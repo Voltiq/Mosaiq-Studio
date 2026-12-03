@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.5.3 — 2026-12-03
+
+Contact lists that open with their members in the new Outlook, Outlook on the web and Teams.
+
+### Fixed
+- In the new Outlook a list opened as an empty contact list. The new Outlook, Outlook on the web and Teams
+  only use contact lists in the main Contacts folder, but the lists went into their own folder “Mosaiq
+  Studio” by default. They now go into Contacts, with the people in “Mosaiq Studio”; if you had the own
+  folder, the lists are moved over once (the same items, so nothing is suggested twice). The own folder is
+  still there for classic Outlook, with a note on what it means.
+- The new Outlook and Teams suggested a list several times, and showed people three times. Earlier
+  versions left a copy of the “Mosaiq Studio” folder in Deleted Items when the lists were removed or moved
+  to another account, and Exchange kept searching it. Those copies are now cleared for good (only folders
+  that hold nothing but what Mosaiq Studio made), and removing or moving the lists no longer leaves one.
+
 ## 1.5.2 — 2026-12-03
 
 Lists reach the new Outlook complete, and in every account if you like.

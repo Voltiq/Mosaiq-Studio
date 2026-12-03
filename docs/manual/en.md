@@ -79,7 +79,7 @@ Your lists are saved on every change. The previous version and one copy a day fo
 Switch on **Outlook** under **Mail apps**. Each list becomes a contact group and each person a contact, in a contacts folder called *Mosaiq Studio*. A few seconds after every change, Outlook is brought up to date. Type a list's name in **To** and Outlook fills in everyone.
 
 - **Account** chooses the mailbox or data file the lists go into. The new Outlook suggests a list only when you write from the account it is in: with **All accounts**, the lists go into every account you have set up, so they are there whichever one you write from.
-- **Put the lists** chooses between their own folder, groups in Contacts with the people in *Mosaiq Studio*, or everything in Contacts.
+- **Put the lists** chooses between their own folder, groups in Contacts with the people in *Mosaiq Studio*, or everything in Contacts. Choose one of the last two for the new Outlook, Outlook on the web and Teams: they only use contact lists in the main Contacts folder.
 - **Categories in the lists' colours** gives each group and its people a category named after the list.
 
 This works with the classic Outlook. With an Exchange or Microsoft 365 mailbox, the new Outlook and Outlook on the web show the same groups. Outlook may ask once whether Mosaiq Studio may access it: choose *Allow*.

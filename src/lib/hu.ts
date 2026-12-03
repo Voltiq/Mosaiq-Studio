@@ -708,4 +708,6 @@ export const hu: Record<string, string> = {
   "1 new list follows in a few seconds.": "1 új lista néhány másodperc múlva következik.",
   "{0} new lists follow in a few seconds.": "{0} új lista néhány másodperc múlva következik.",
   "The new Outlook doesn't suggest lists from a shared mailbox. Choose one of your own accounts, or All accounts.": "Az új Outlook nem ajánl fel listákat megosztott postafiókból. Válassza valamelyik saját fiókját, vagy a Minden fiók lehetőséget.",
+  "In their own folder “Mosaiq Studio” (classic Outlook only)": "Saját „Mosaiq Studio” mappában (csak a klasszikus Outlook)",
+  "The new Outlook, Outlook on the web and Teams only use contact lists in your main Contacts folder: there, lists in their own folder open empty.": "Az új Outlook, a webes Outlook és a Teams csak a fő Névjegyek mappa névjegylistáit használja: a saját mappában lévő listák ott üresen nyílnak meg.",
 };
