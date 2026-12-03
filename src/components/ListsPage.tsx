@@ -295,7 +295,7 @@ export function ListsPage({
       ...(l.rule ? [] : [{ label: t("History…"), icon: History, onSelect: () => showHistory(l) }]),
       { type: "separator" },
       { type: "heading", label: t("Colour") },
-      ...COLORS.map((c) => ({ label: colorLabel(c), checked: l.color === c, onSelect: () => apply(L.updateList(library, l.id, { color: c }), t("Change colour")) })),
+      ...COLORS.map((c) => ({ label: colorLabel(c), checked: l.color === c, swatch: colorVar(c), onSelect: () => apply(L.updateList(library, l.id, { color: c }), t("Change colour")) })),
       { type: "separator" },
       { label: t("Delete list"), icon: Trash2, danger: true, onSelect: () => deleteList(l) },
     ];
@@ -563,7 +563,7 @@ function ListDetail({
   useRequest(requests.search, () => searchRef.current?.focus());
   useRequest(requests.focusAdd, () => addRef.current?.focus());
   useRequest(requests.copyAll, () => void copyAddresses(valid(selected.size ? pickedContacts() : members), prefs.separator));
-  useRequest(requests.write, () => void writeEmail(valid(selected.size ? pickedContacts() : members), prefs.sendField, prefs.separator));
+  useRequest(requests.write, () => void writeEmail(valid(selected.size ? pickedContacts() : members), prefs.sendField, prefs.separator, list.name));
 
   function saveName() {
     const v = name.trim();
@@ -692,7 +692,7 @@ function ListDetail({
       y: at.y,
       items: [
         ...(cs.length === 1 ? [{ label: t("Details…"), icon: UserRound, onSelect: () => details(cs[0].id) }] : []),
-        { label: t("Write an email"), icon: Send, onSelect: () => void writeEmail(valid(cs), prefs.sendField, prefs.separator) },
+        { label: t("Write an email"), icon: Send, onSelect: () => void writeEmail(valid(cs), prefs.sendField, prefs.separator, list.name) },
         { label: cs.length === 1 ? t("Copy address") : t("Copy {0} addresses", cs.length), icon: ClipboardCopy, onSelect: () => void copyAddresses(cs, prefs.separator) },
         { type: "separator" },
         { label: t("Copy to another list…"), icon: Copy, onSelect: () => copyTo(ids, false) },
@@ -721,7 +721,7 @@ function ListDetail({
           onClick={(e) =>
             openMenu({
               anchor: e.currentTarget,
-              items: COLORS.map((c) => ({ label: colorLabel(c), checked: list.color === c, onSelect: () => apply(L.updateList(library, list.id, { color: c }), t("Change colour")) })),
+              items: COLORS.map((c) => ({ label: colorLabel(c), checked: list.color === c, swatch: colorVar(c), onSelect: () => apply(L.updateList(library, list.id, { color: c }), t("Change colour")) })),
             })
           }
         >
@@ -760,7 +760,7 @@ function ListDetail({
               disabled={!members.length}
               shortcut={`${MOD}+Enter`}
               tooltip={t("Opens a new email in your mail app with everyone in the list")}
-              onClick={() => void writeEmail(valid(members), prefs.sendField, prefs.separator)}
+              onClick={() => void writeEmail(valid(members), prefs.sendField, prefs.separator, list.name)}
               className="btn-squeeze"
             >
               {sendLabel}
@@ -775,8 +775,8 @@ function ListDetail({
                   anchor: e.currentTarget,
                   align: "end",
                   items: [
-                    { label: t("Everyone in To"), onSelect: () => void writeEmail(valid(members), "to", prefs.separator) },
-                    { label: t("Everyone in Bcc (they don't see each other)"), onSelect: () => void writeEmail(valid(members), "bcc", prefs.separator) },
+                    { label: t("Everyone in To"), onSelect: () => void writeEmail(valid(members), "to", prefs.separator, list.name) },
+                    { label: t("Everyone in Bcc (they don't see each other)"), onSelect: () => void writeEmail(valid(members), "bcc", prefs.separator, list.name) },
                     { type: "separator" },
                     { label: t("Copy all addresses"), icon: ClipboardCopy, shortcut: `${MOD}+Shift+C`, onSelect: () => void copyAddresses(valid(members), prefs.separator) },
                   ],
@@ -841,7 +841,7 @@ function ListDetail({
           <div className="selection-bar" role="toolbar" aria-label={t("Selected addresses")}>
             <IconButton icon={X} label={t("Clear selection")} spacing="compact" onClick={() => setSelected(new Set())} />
             <span className="selection-count">{t("{0} selected", picked)}</span>
-            <Button spacing="compact" iconBefore={Send} onClick={() => void writeEmail(valid(pickedContacts()), prefs.sendField, prefs.separator)}>
+            <Button spacing="compact" iconBefore={Send} onClick={() => void writeEmail(valid(pickedContacts()), prefs.sendField, prefs.separator, list.name)}>
               {t("Write email")}
             </Button>
             <Button spacing="compact" iconBefore={ClipboardCopy} onClick={() => void copyAddresses(pickedContacts(), prefs.separator)}>
@@ -894,6 +894,7 @@ function ListDetail({
         focusRequest={focusTable}
         removeLabel={t("Remove from this list")}
         onDetails={details}
+        showTypos={prefs.showTypos}
         readOnly={smart}
         empty={
           members.length ? (

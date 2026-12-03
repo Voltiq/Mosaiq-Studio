@@ -11,6 +11,19 @@ import { saveNow } from "./store";
 import { toast } from "./toast";
 import type { Contact, ExportFormat, ImportFile } from "./types";
 
+/** Settings that change how emails are opened and files named; set by the app from the preferences. */
+const options = { subject: "", exportDate: false };
+
+export function configureActions(o: Partial<typeof options>) {
+  Object.assign(options, o);
+}
+
+/** Today as 2026-12-03, for file names. */
+export function today(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export const IMPORT_EXTENSIONS = ["xlsx", "xlsm", "xlsb", "xls", "ods", "csv", "tsv", "txt", "vcf", "ldif"];
 
 /** Asks for a file to import and reads it; null when cancelled or unreadable (a toast says why). */
@@ -66,7 +79,7 @@ export async function exportTo(format: ExportFormat, ids: string[] | null, baseN
   const suffix = format === "google" ? " (Google)" : format === "outlook" ? " (Outlook)" : "";
   const path = await save({
     title: t("Export lists"),
-    defaultPath: `${fileName(baseName)}${suffix}.${info.ext}`,
+    defaultPath: `${fileName(baseName)}${suffix}${options.exportDate ? ` ${today()}` : ""}.${info.ext}`,
     filters: [{ name: info.label(), extensions: [info.ext] }],
   }).catch(() => null);
   if (!path) return;
@@ -117,9 +130,13 @@ export async function copyAddresses(contacts: Contact[], separator: string) {
 /** Windows hands long mailto: links over unreliably; beyond this the addresses go to the clipboard instead. */
 const MAILTO_LIMIT = 2000;
 
-/** Opens a new email in the default mail app with these addresses in To or Bcc. */
-export async function writeEmail(contacts: Contact[], field: "to" | "bcc", separator: string, subject = "") {
+/**
+ * Opens a new email in the default mail app with these addresses in To or Bcc. The subject is the one
+ * from Settings, with "{list}" replaced by the list's name.
+ */
+export async function writeEmail(contacts: Contact[], field: "to" | "bcc", separator: string, listName = "") {
   if (!contacts.length) return;
+  const subject = options.subject.replace(/\{list\}/g, listName).replace(/\s+/g, " ").trim();
   const list = contacts.map((c) => c.email).join(",");
   const query = subject ? `subject=${encodeURIComponent(subject)}` : "";
   const url = field === "to" ? `mailto:${encodeURI(list)}${query ? `?${query}` : ""}` : `mailto:?bcc=${encodeURIComponent(list)}${query ? `&${query}` : ""}`;

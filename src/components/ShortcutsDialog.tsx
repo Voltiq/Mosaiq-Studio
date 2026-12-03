@@ -2,7 +2,7 @@ import { t } from "../lib/i18n";
 import { Modal } from "./Modal";
 import { Kbd } from "./ui/Feedback";
 
-/** Every keyboard shortcut, on one sheet (F1). */
+/** Every keyboard shortcut, on one sheet (Ctrl+/). */
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const groups: [string, [string, string][]][] = [
     [
@@ -15,7 +15,8 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
         ["Ctrl+Y", t("Redo")],
         ["Ctrl+Shift+F", t("Find a list")],
         ["Ctrl+,", t("Settings")],
-        ["F1", t("This list")],
+        ["F1", t("Manual")],
+        ["Ctrl+/", t("Keyboard shortcuts")],
       ],
     ],
     [
@@ -29,6 +30,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
         ["↑ ↓ Shift+↑ ↓", t("Move and select")],
         ["Ctrl+A", t("Select all")],
         ["Enter", t("Edit the name")],
+        ["Shift+F10", t("Menu of the selected addresses")],
         ["Del", t("Remove the selected addresses")],
         ["Esc", t("Clear the selection")],
       ],

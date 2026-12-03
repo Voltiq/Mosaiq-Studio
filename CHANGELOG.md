@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.5.0 — 2026-12-03
+
+New settings, nine more languages and a manual.
+
+### Added
+- **Settings, rebuilt** in the style of Logiq Studio: sections on the left with a search, the theme as
+  pictures, and switches with a line on what they do. New options:
+  - **Size** of everything in the window (90–125 %) and **Less motion**.
+  - **Order of the lists**, **Open the last list at start** and **Point out typos**.
+  - A **Subject** for new emails to a list (`{list}` becomes the list's name).
+  - **Wait before syncing** (1 s to 1 min) and **Report failed syncs**.
+  - **Date in file names** for exports, so older ones aren't overwritten.
+  - Two more accent colours (Amber, Graphite) and **Reset all settings**.
+- **Nine more languages**: Italiano, Nederlands, Polski, Čeština, Magyar, Svenska, Русский, Português and
+  Português (Brasil), also in the installer.
+- **A manual** in every language: press `F1`, or Settings › Updates and help › Manual. Chapters on the left,
+  a search that finds every chapter mentioning a word. `Ctrl+/` now shows the keyboard shortcuts.
+
+### Fixed
+- The first screen without lists cut off its "New list" button in narrow windows.
+- In narrow windows the address table could scroll sideways, the "All / Invalid" switch broke over several
+  lines, the hint in the add field was cut mid-line, and toolbar buttons ran out of the panel.
+- Long menus (colours, filters) could run off small windows; they scroll now, and colours show their dot.
+- Long page names in some languages pushed the counts out of the bar on the left.
+- The green "on" dot of Mail apps sat in a tinted pill that looked like an eye.
+
 ## 1.4.0 — 2026-12-03
 
 Smarter lists: lists that fill themselves, more about each person, a history for every list, and a check

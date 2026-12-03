@@ -12,6 +12,8 @@ export type MenuItem =
       danger?: boolean;
       disabled?: boolean;
       checked?: boolean;
+      /** A colour dot instead of an icon (list colours). */
+      swatch?: string;
       onSelect: () => void;
     }
   | { type: "separator" }
@@ -189,7 +191,11 @@ export function Menu({ request, onClose }: { request: MenuRequest; onClose: () =
             onClick={() => activate(i)}
           >
             <span className="menu-item-icon">
-              {item.checked !== undefined ? (
+              {item.swatch ? (
+                <span className={cx("menu-swatch", item.checked && "is-checked")} style={{ background: item.swatch }}>
+                  {item.checked && <Check size={11} strokeWidth={3} aria-hidden="true" />}
+                </span>
+              ) : item.checked !== undefined ? (
                 item.checked && <Check size={16} aria-hidden="true" />
               ) : (
                 Icon && <Icon size={16} aria-hidden="true" />

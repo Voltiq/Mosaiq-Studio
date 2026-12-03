@@ -245,6 +245,7 @@ export function ContactsPage({
           focusRequest={focusTable}
           removeLabel={t("Remove from every list")}
           onDetails={details}
+          showTypos={prefs.showTypos}
           onContextMenu={(at, ids) => {
             const cs = library.contacts.filter((c) => ids.includes(c.id));
             const lists = cs.length === 1 ? (listsOf.get(cs[0].id) ?? []) : [];

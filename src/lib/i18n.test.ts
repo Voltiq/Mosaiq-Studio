@@ -1,9 +1,18 @@
 import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
+import { cs } from "./cs";
 import { de } from "./de";
 import { es } from "./es";
 import { fr } from "./fr";
-import { setLanguage, t, te } from "./i18n";
+import { hu } from "./hu";
+import { fromLocale, LANGUAGE_NAMES, LANGUAGES, setLanguage, t, te } from "./i18n";
+import { it as italian } from "./it";
+import { nl } from "./nl";
+import { pl } from "./pl";
+import { pt } from "./pt";
+import { ptBR } from "./pt-BR";
+import { ru } from "./ru";
+import { sv } from "./sv";
 
 /** Strings that stay the same in every language: names, formats and the like. */
 const SAME = /^(Mosaiq|Studio|Mosaiq Studio|Mosaiq Studio \{0\}|English|Deutsch|Español|Français|Excel|LDIF|vCard 3\.0|vCard 4\.0|Windows)$/;
@@ -15,6 +24,15 @@ describe.each([
   ["German", de],
   ["Spanish", es],
   ["French", fr],
+  ["Italian", italian],
+  ["Dutch", nl],
+  ["Polish", pl],
+  ["Czech", cs],
+  ["Hungarian", hu],
+  ["Swedish", sv],
+  ["Russian", ru],
+  ["Portuguese", pt],
+  ["Brazilian Portuguese", ptBR],
 ])("%s", (_, table) => {
   it("has every interface string", () => {
     expect(keys.length).toBeGreaterThan(350);
@@ -33,7 +51,23 @@ describe.each([
   });
 
   it("has a name for every accent colour", () => {
-    for (const name of ["Violet", "Blue", "Raspberry", "Teal"]) expect(table[name]).toBeTruthy();
+    for (const name of ["Violet", "Blue", "Raspberry", "Teal", "Amber", "Graphite"]) expect(table[name]).toBeTruthy();
+  });
+
+  it("translates the long sentences, not just the short words", () => {
+    const untouched = Object.entries(table).filter(([en, own]) => en.length > 40 && en === own);
+    expect(untouched.map(([en]) => en)).toEqual([]);
+  });
+});
+
+describe("languages", () => {
+  it("has a name for every language and picks it from the locale", () => {
+    expect(LANGUAGE_NAMES.map((l) => l.code).sort()).toEqual([...LANGUAGES].sort());
+    expect(fromLocale("pt-BR")).toBe("pt-BR");
+    expect(fromLocale("pt-PT")).toBe("pt");
+    expect(fromLocale("sv-SE")).toBe("sv");
+    expect(fromLocale("de-AT")).toBe("de");
+    expect(fromLocale("ja-JP")).toBe("en");
   });
 });
 

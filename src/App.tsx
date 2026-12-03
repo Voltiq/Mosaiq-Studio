@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { FileUp, Keyboard, Moon, Redo2, Sun, SunMoon, Undo2 } from "lucide-react";
+import { BookOpen, FileUp, Keyboard, Moon, Redo2, Sun, SunMoon, Undo2 } from "lucide-react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { pickImport, readImport } from "./lib/actions";
+import { configureActions, pickImport, readImport } from "./lib/actions";
 import * as api from "./lib/api";
 import { t } from "./lib/i18n";
-import { applyAccent, loadPrefs, PAGES, savePrefs, type Page, type Prefs } from "./lib/settings";
+import { applyAccent, applyMotion, applyZoom, loadPrefs, PAGES, savePrefs, type Page, type Prefs } from "./lib/settings";
 import { load, redo, saveNow, undo, useStore } from "./lib/store";
-import { startSync, useSync } from "./lib/sync";
+import { configureSync, startSync, useSync } from "./lib/sync";
 import { applyTheme, loadThemePreference, saveThemePreference, watchSystemTheme } from "./lib/theme";
 import { toast } from "./lib/toast";
 import type { ImportFile, ThemePreference } from "./lib/types";
@@ -18,13 +18,13 @@ import { ContactsPage } from "./components/ContactsPage";
 import { GroupImportDialog, type GroupSource } from "./components/GroupImportDialog";
 import { ImportDialog } from "./components/ImportDialog";
 import { ListsPage, type Requests } from "./components/ListsPage";
+import { ManualDialog } from "./components/Manual";
 import { Nav, PAGE_INFO } from "./components/Nav";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { TitleBar } from "./components/TitleBar";
 import { Toasts } from "./components/Toasts";
 import { UpdateDialog } from "./components/UpdateDialog";
-import { UpdatesSection } from "./components/UpdatesSection";
 import { IconButton } from "./components/ui/Button";
 import { Spinner } from "./components/ui/Feedback";
 import { Menu, type MenuRequest } from "./components/ui/Menu";
@@ -38,12 +38,13 @@ export default function App() {
   const sync = useSync();
   const [prefs, setPrefsState] = useState<Prefs>(loadPrefs);
   const [page, setPage] = useState<Page>("lists");
-  const [listId, setListIdState] = useState<string | null>(prefs.lastList);
+  const [listId, setListIdState] = useState<string | null>(prefs.openLastList ? prefs.lastList : null);
   const [themePref, setThemePref] = useState<ThemePreference>(loadThemePreference);
   const [menu, setMenu] = useState<MenuRequest | null>(null);
   const [dialog, setDialog] = useState<ReactNode>(null);
   const [settings, setSettings] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
+  const [manual, setManual] = useState(false);
   const [importing, setImporting] = useState<{ file: ImportFile; into: string | null } | null>(null);
   const [groupImport, setGroupImport] = useState<GroupSource | null>(null);
   const [requests, setRequests] = useState<Requests>(NO_REQUESTS);
@@ -94,6 +95,22 @@ export default function App() {
   useEffect(() => {
     applyAccent(prefs.accent);
   }, [prefs.accent]);
+
+  useEffect(() => {
+    void applyZoom(prefs.zoom);
+  }, [prefs.zoom]);
+
+  useEffect(() => {
+    applyMotion(prefs.reduceMotion);
+  }, [prefs.reduceMotion]);
+
+  useEffect(() => {
+    configureActions({ subject: prefs.emailSubject, exportDate: prefs.exportDate });
+  }, [prefs.emailSubject, prefs.exportDate]);
+
+  useEffect(() => {
+    configureSync({ delaySeconds: prefs.syncDelay, alerts: prefs.syncAlerts });
+  }, [prefs.syncDelay, prefs.syncAlerts]);
 
   useEffect(() => {
     void applyTheme(themePref);
@@ -193,6 +210,9 @@ export default function App() {
       const editing = isEditableTarget(e.target);
       if (e.key === "F1") {
         e.preventDefault();
+        setManual(true);
+      } else if (mod && (e.key === "/" || e.code === "Slash")) {
+        e.preventDefault();
         setShortcuts(true);
       } else if (mod && e.key >= "1" && e.key <= "3") {
         e.preventDefault();
@@ -264,7 +284,8 @@ export default function App() {
         location={here}
         extra={
           <>
-            <IconButton icon={Keyboard} label={t("Keyboard shortcuts")} shortcut="F1" spacing="compact" className="titlebar-tool" onClick={() => setShortcuts(true)} />
+            <IconButton icon={BookOpen} label={t("Manual")} shortcut="F1" spacing="compact" className="titlebar-tool" onClick={() => setManual(true)} />
+            <IconButton icon={Keyboard} label={t("Keyboard shortcuts")} shortcut={`${MOD}+/`} spacing="compact" className="titlebar-tool" onClick={() => setShortcuts(true)} />
             <IconButton icon={ThemeIcon} label={themeLabel} spacing="compact" className="titlebar-tool" onClick={() => setThemePref(nextTheme[themePref])} />
           </>
         }
@@ -372,11 +393,16 @@ export default function App() {
           setPrefs={setPrefs}
           theme={themePref}
           setTheme={setThemePref}
+          compact={compact}
+          setCompact={setCompact}
           onClose={() => setSettings(false)}
-          extra={<UpdatesSection prefs={prefs} setPrefs={setPrefs} />}
+          onShortcuts={() => setShortcuts(true)}
+          onManual={() => setManual(true)}
+          onMailApps={() => setPage("apps")}
         />
       )}
       {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
+      {manual && <ManualDialog onClose={() => setManual(false)} />}
       {dialog}
       {offered && <UpdateDialog update={offered} onQuiet={() => setPrefs({ updatePrompt: false })} onClose={() => setOffered(null)} />}
       {menu && <Menu request={menu} onClose={() => setMenu(null)} />}

@@ -45,8 +45,13 @@ export interface SyncState {
 }
 
 const KEY = "mosaiq-studio.sync";
-/** Wait this long after a save before syncing, so a burst of edits becomes one sync. */
-const DELAY = 1200;
+/** Wait this long after a save before syncing, so a burst of edits becomes one sync (Settings › Mail apps). */
+const options = { delay: 1200, alerts: true };
+
+export function configureSync(o: { delaySeconds?: number; alerts?: boolean }) {
+  if (o.delaySeconds) options.delay = Math.max(1000, o.delaySeconds * 1000);
+  if (o.alerts !== undefined) options.alerts = o.alerts;
+}
 
 function loadPrefs(): Prefs {
   try {
@@ -146,7 +151,7 @@ function failed(app: App, e: unknown, quiet: boolean) {
   const message = api.errorText(e);
   const was = state[app].error;
   setApp(app, { busy: false, error: message });
-  if (!quiet || was !== message) {
+  if (!quiet || (options.alerts && was !== message)) {
     toast({ kind: "error", title: app === "outlook" ? t("Couldn't sync with Outlook") : t("Couldn't sync with Thunderbird"), description: message });
   }
 }
@@ -222,7 +227,7 @@ function scheduleAuto() {
   timer = window.setTimeout(() => {
     if (state.prefs.outlook) void syncOutlook(true);
     if (state.prefs.thunderbird) void syncThunderbird(true);
-  }, DELAY);
+  }, options.delay);
 }
 
 let started = false;

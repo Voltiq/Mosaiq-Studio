@@ -13,7 +13,9 @@ Built with Tauri 2, Rust and React, in the Graphiq design language of Inq, Logiq
   previous copy is kept as a backup; deleting asks first or offers Undo.
 - **Only touch what's ours.** In Outlook, Mosaiq Studio writes into its own contacts folder; in Thunderbird
   into its own address book. Your existing contacts and groups are never changed.
-- **Every word in four languages.** English, German, French and Spanish; a test fails if a string is missing.
+- **Every word in thirteen languages.** English, German, French, Spanish, Italian, Dutch, Polish, Czech,
+  Hungarian, Swedish, Russian, Portuguese and Brazilian Portuguese, with the manual in each; a test fails
+  if a string or a chapter is missing.
 
 ---
 
@@ -99,7 +101,15 @@ and 9 ms per keystroke in the add field; pasting 10,000 addresses at once parses
 - [x] Check addresses: typo suggestions (`gmial.com`, `.con`), and whether each domain exists and takes
       mail (MX lookup; only the domain names leave the PC, and only when you ask)
 
-## v1.5 — Cloud mail
+## v1.5 — Settings, languages and manual
+- [x] Settings laid out as in Logiq Studio (sections, search, theme cards) with more options: window size,
+      less motion, list order, opening the last list, typo marks, an email subject, a sync delay, failed-sync
+      notices, dates in export names, and resetting everything
+- [x] Italian, Dutch, Polish, Czech, Hungarian, Swedish, Russian, Portuguese and Brazilian Portuguese
+- [x] A manual inside the app (F1) in every language, with chapters and a search
+- [x] A pass through every page, menu and dialog for layout bugs (narrow windows, long words, light theme)
+
+## v1.6 — Cloud mail
 - [ ] Gmail / Google Contacts: labels through the Google People API (sign in once)
 - [ ] Outlook.com / Microsoft 365 contacts through Microsoft Graph (contact folders)
       (needs a sign-in app registered with Google and Microsoft; Google also verifies apps that read contacts)
@@ -107,4 +117,4 @@ and 9 ms per keystroke in the add field; pasting 10,000 addresses at once parses
 ## Later
 - [ ] macOS and Linux builds (Thunderbird sync already works there)
 - [ ] Shared lists through a folder (OneDrive, Dropbox, network drive) with change merging
-- [ ] More languages
+- [x] More languages (see v1.5)

@@ -64,7 +64,12 @@ protected your PC": choose **More info › Run anyway**.
   (CSV with categories), Thunderbird elsewhere (LDIF), or Excel (one sheet per list).
 - **Write to a list** in one click: your mail app opens with everyone in *Bcc* (or *To*), or copy all
   addresses separated the way your app expects.
-- **Speaks English, German, French and Spanish**, following Windows or your choice in Settings.
+- **Thirteen languages**: English, Deutsch, Español, Français, Italiano, Nederlands, Polski, Čeština, Magyar,
+  Svenska, Русский, Português and Português (Brasil), following Windows or your choice in Settings.
+- **A manual inside the app** (`F1`) in every language, with a search; the same text is in
+  [docs/manual](docs/manual/en.md).
+- **Settings to make it yours**: theme, accent colour, window size, less motion, list order, the subject of
+  new emails, how quickly the mail apps follow, and more.
 
 Your lists stay on your PC (`%APPDATA%\com.volti.mosaiq-studio`), saved on every change, with the previous
 version and a daily copy for two weeks kept as backups. The only network request is the update check

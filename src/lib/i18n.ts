@@ -10,13 +10,39 @@
  * Changing it in Settings applies at the next start.
  */
 
+import { cs } from "./cs";
 import { de } from "./de";
 import { es } from "./es";
 import { fr } from "./fr";
+import { hu } from "./hu";
+import { it } from "./it";
+import { nl } from "./nl";
+import { pl } from "./pl";
+import { pt } from "./pt";
+import { ptBR } from "./pt-BR";
+import { ru } from "./ru";
+import { sv } from "./sv";
 
-export type Language = "en" | "de" | "es" | "fr";
+export type Language = "en" | "de" | "es" | "fr" | "it" | "pl" | "cs" | "hu" | "nl" | "sv" | "ru" | "pt" | "pt-BR";
 export type LanguageChoice = Language | "system";
-export const LANGUAGES: Language[] = ["en", "de", "es", "fr"];
+export const LANGUAGES: Language[] = ["en", "de", "es", "fr", "it", "pl", "cs", "hu", "nl", "sv", "ru", "pt", "pt-BR"];
+
+/** Each language in its own words, for the choice in Settings. */
+export const LANGUAGE_NAMES: { code: Language; name: string }[] = [
+  { code: "en", name: "English" },
+  { code: "de", name: "Deutsch" },
+  { code: "es", name: "Español" },
+  { code: "fr", name: "Français" },
+  { code: "it", name: "Italiano" },
+  { code: "nl", name: "Nederlands" },
+  { code: "pl", name: "Polski" },
+  { code: "cs", name: "Čeština" },
+  { code: "hu", name: "Magyar" },
+  { code: "sv", name: "Svenska" },
+  { code: "pt", name: "Português (Portugal)" },
+  { code: "pt-BR", name: "Português (Brasil)" },
+  { code: "ru", name: "Русский" },
+];
 
 /** Where the language choice is kept; read here directly so it's known before anything renders. */
 const KEY = "mosaiq-studio.language";
@@ -43,12 +69,19 @@ export function saveLanguageChoice(choice: LanguageChoice) {
 function detect(): Language {
   const choice = languageChoice();
   if (choice !== "system") return choice;
-  const system = (typeof navigator === "undefined" ? "en" : navigator.language).slice(0, 2).toLowerCase();
-  return LANGUAGES.includes(system as Language) ? (system as Language) : "en";
+  return fromLocale(typeof navigator === "undefined" ? "en" : navigator.language);
+}
+
+/** The language for a locale like "pt-BR", "de-AT" or "sv". */
+export function fromLocale(tag: string): Language {
+  const lower = tag.toLowerCase();
+  if (lower.startsWith("pt")) return lower === "pt-br" ? "pt-BR" : "pt";
+  const two = lower.slice(0, 2);
+  return LANGUAGES.includes(two as Language) ? (two as Language) : "en";
 }
 
 let language: Language = detect();
-const tables: Record<Language, Record<string, string>> = { en: {}, de, es, fr };
+const tables: Record<Language, Record<string, string>> = { en: {}, de, es, fr, it, pl, cs, hu, nl, sv, ru, pt, "pt-BR": ptBR };
 
 if (typeof document !== "undefined") document.documentElement.lang = language;
 
@@ -58,7 +91,21 @@ export function currentLanguage(): Language {
 
 /** The locale dates and numbers are written in: the interface's, not whatever Windows is set to. */
 export function locale(): string {
-  return { en: "en-GB", de: "de-DE", es: "es-ES", fr: "fr-FR" }[language];
+  return {
+    en: "en-GB",
+    de: "de-DE",
+    es: "es-ES",
+    fr: "fr-FR",
+    it: "it-IT",
+    pl: "pl-PL",
+    cs: "cs-CZ",
+    hu: "hu-HU",
+    nl: "nl-NL",
+    sv: "sv-SE",
+    ru: "ru-RU",
+    pt: "pt-PT",
+    "pt-BR": "pt-BR",
+  }[language];
 }
 
 /** For tests. */

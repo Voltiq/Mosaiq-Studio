@@ -34,6 +34,8 @@ export interface MemberTableProps {
   onDetails?: (id: string) => void;
   /** People come from a rule (smart list): nothing to remove by hand. */
   readOnly?: boolean;
+  /** Mark domains that look mistyped (Settings › Lists and addresses). */
+  showTypos?: boolean;
 }
 
 function initials(c: Contact): string {
@@ -54,7 +56,7 @@ function hue(s: string): number {
  * on screen are drawn, so ten thousand addresses scroll as smoothly as ten.
  * Click selects (Ctrl and Shift add), double-click edits, Delete removes.
  */
-export function MemberTable({ contacts, listsOf, currentList, selected, onSelect, onEdit, onRemove, onContextMenu, empty, focusRequest, removeLabel, onDetails, readOnly }: MemberTableProps) {
+export function MemberTable({ contacts, listsOf, currentList, selected, onSelect, onEdit, onRemove, onContextMenu, empty, focusRequest, removeLabel, onDetails, readOnly, showTypos = true }: MemberTableProps) {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "added", desc: false });
   const [scroll, setScroll] = useState(0);
   const [height, setHeight] = useState(400);
@@ -258,7 +260,7 @@ export function MemberTable({ contacts, listsOf, currentList, selected, onSelect
               const i = first + k;
               const isSel = selected.has(c.id);
               const valid = isValidEmail(c.email);
-              const fix = valid ? suggestFix(c.email) : null;
+              const fix = valid && showTypos ? suggestFix(c.email) : null;
               const lists = (listsOf.get(c.id) ?? []).filter((l) => l.id !== currentList?.id);
               return (
                 <div
