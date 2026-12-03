@@ -686,4 +686,13 @@ export const ptBR: Record<string, string> = {
   "Menu of the selected addresses": "Menu dos endereços selecionados",
   "Amber": "Âmbar",
   "Graphite": "Grafite",
+  "How it works": "Como funciona",
+  "Options": "Opções",
+  "Good to know": "Bom saber",
+  "Address Book › Mosaiq Studio": "Catálogo de endereços › Mosaiq Studio",
+  "To see changes in Thunderbird without restarting it, add the live address book as well.": "Para ver as alterações no Thunderbird sem reiniciá-lo, adicione também o catálogo de endereços ao vivo.",
+  "Set up the live address book": "Configurar o catálogo de endereços ao vivo",
+  "Export your lists as a file, then import it in the other app. Each guide says where.": "Exporte suas listas como arquivo e depois importe-o no outro app. Cada guia diz onde.",
+  "Connection details": "Dados de conexão",
+  "Set it up in your mail app": "Configurar no seu app de e-mail",
 };

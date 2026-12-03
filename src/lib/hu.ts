@@ -686,4 +686,13 @@ export const hu: Record<string, string> = {
   "Menu of the selected addresses": "A kijelölt címek menüje",
   "Amber": "Borostyán",
   "Graphite": "Grafit",
+  "How it works": "Így működik",
+  "Options": "Beállítások",
+  "Good to know": "Jó tudni",
+  "Address Book › Mosaiq Studio": "Címjegyzék › Mosaiq Studio",
+  "To see changes in Thunderbird without restarting it, add the live address book as well.": "Ha újraindítás nélkül szeretné látni a változásokat a Thunderbirdben, adja hozzá az élő címjegyzéket is.",
+  "Set up the live address book": "Az élő címjegyzék beállítása",
+  "Export your lists as a file, then import it in the other app. Each guide says where.": "Exportálja a listáit fájlba, majd importálja a másik programban. Minden útmutató megmondja, hol.",
+  "Connection details": "Kapcsolódási adatok",
+  "Set it up in your mail app": "Beállítás a levelezőprogramban",
 };

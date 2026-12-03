@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.1 — 2026-12-03
+
+The Mail apps page, rearranged so everything is easy to find.
+
+### Changed
+- **Mail apps** now works like the Lists page: Outlook, Thunderbird, the live address book and every other
+  mail app on the left, each with its state at a glance (a green dot when it's on, red when a sync failed),
+  and the chosen one on the right.
+- Every app is laid out the same way: its switch and buttons at the top, a row of facts (where the lists
+  are, when they were last synced), **How it works** next to its **Options**, then **Good to know**.
+  Nothing was left out; it just has a fixed place now, so the page no longer leaves gaps or scrolls through
+  long cards.
+- The live address book shows its connection details next to how it works, and the steps for Thunderbird,
+  eM Client and Outlook next to its options. Thunderbird points to it for changes without a restart.
+- When Outlook or Thunderbird isn't installed, the page offers the export for other apps right there.
+
 ## 1.5.0 — 2026-12-03
 
 New settings, nine more languages and a manual.

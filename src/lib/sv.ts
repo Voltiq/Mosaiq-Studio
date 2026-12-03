@@ -686,4 +686,13 @@ export const sv: Record<string, string> = {
   "Menu of the selected addresses": "Meny för de markerade adresserna",
   "Amber": "Bärnsten",
   "Graphite": "Grafit",
+  "How it works": "Så fungerar det",
+  "Options": "Alternativ",
+  "Good to know": "Bra att veta",
+  "Address Book › Mosaiq Studio": "Adressbok › Mosaiq Studio",
+  "To see changes in Thunderbird without restarting it, add the live address book as well.": "Lägg också till den levande adressboken för att se ändringar i Thunderbird utan att starta om det.",
+  "Set up the live address book": "Ställ in den levande adressboken",
+  "Export your lists as a file, then import it in the other app. Each guide says where.": "Exportera dina listor som en fil och importera den sedan i den andra appen. Varje guide säger var.",
+  "Connection details": "Anslutningsuppgifter",
+  "Set it up in your mail app": "Ställ in den i din e-postapp",
 };

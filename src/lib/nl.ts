@@ -686,4 +686,13 @@ export const nl: Record<string, string> = {
   "Menu of the selected addresses": "Menu van de geselecteerde adressen",
   "Amber": "Amber",
   "Graphite": "Grafiet",
+  "How it works": "Zo werkt het",
+  "Options": "Opties",
+  "Good to know": "Goed om te weten",
+  "Address Book › Mosaiq Studio": "Adresboek › Mosaiq Studio",
+  "To see changes in Thunderbird without restarting it, add the live address book as well.": "Wil je wijzigingen in Thunderbird zien zonder het opnieuw te starten, voeg dan ook het live-adresboek toe.",
+  "Set up the live address book": "Live-adresboek instellen",
+  "Export your lists as a file, then import it in the other app. Each guide says where.": "Exporteer je lijsten als bestand en importeer het daarna in de andere app. Elke uitleg zegt waar.",
+  "Connection details": "Verbindingsgegevens",
+  "Set it up in your mail app": "Instellen in je mail-app",
 };

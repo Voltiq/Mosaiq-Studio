@@ -2599,3 +2599,349 @@ p.set-hint {
   flex-wrap: wrap;
   row-gap: var(--space-100);
 }
+
+/* ==========================================================================
+   Mail apps: the apps on the left, the chosen one on the right
+   ========================================================================== */
+
+.apps-page {
+  min-height: 0;
+}
+
+.apps-lead {
+  flex: 1 1 24rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-subtle);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.apps-layout {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  gap: var(--space-150);
+  min-height: 0;
+}
+
+.apps-side {
+  gap: 4px;
+  padding: var(--space-100);
+  overflow-y: auto;
+}
+
+.apps-side-sep {
+  height: 1px;
+  margin: var(--space-075) var(--space-100);
+  background: var(--line);
+}
+
+.apps-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-150);
+  padding: var(--space-100) var(--space-150) var(--space-100) var(--space-100);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--duration-short) var(--ease);
+}
+
+.apps-item:hover {
+  background: var(--wash);
+}
+
+.apps-item.is-selected {
+  background: var(--bg-selected);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.apps-item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.apps-item-mark {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.apps-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.apps-item-title {
+  overflow: hidden;
+  font-weight: var(--font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apps-item .app-state {
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apps-item-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+
+.apps-item-dot.is-on {
+  background: var(--success);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--success) 22%, transparent);
+}
+
+.apps-item-dot.is-error {
+  background: var(--text-danger);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--text-danger) 22%, transparent);
+}
+
+.apps-item-dot.is-off {
+  background: var(--line-2);
+}
+
+.apps-main {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  animation: settings-in 200ms var(--ease);
+}
+
+.app-detail {
+  flex: 1;
+  min-height: 0;
+}
+
+/* ----- The panel's header: icon, name, state, switch, then what you can do ----- */
+
+.ad-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  padding: var(--space-250) var(--space-300) var(--space-200);
+  border-bottom: 1px solid var(--line);
+}
+
+.ad-head-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-150);
+}
+
+.ad-mark {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.ad-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ad-title h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.015em;
+}
+
+.ad-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-100);
+}
+
+.ad-actions-spacer {
+  flex: 1;
+}
+
+/* ----- The panel's body ----- */
+
+.ad-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-250);
+  min-height: 0;
+  padding: var(--space-250) var(--space-300) var(--space-300);
+  overflow-y: auto;
+}
+
+.ad-text {
+  margin: 0;
+  color: var(--text-subtle);
+  line-height: 1.55;
+}
+
+.ad-body .section-message .ad-text {
+  margin-bottom: var(--space-100);
+}
+
+.ad-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-100);
+  margin: 0;
+}
+
+.ad-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: var(--space-150) var(--space-200);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  box-shadow: var(--inset-lo);
+}
+
+.ad-stat.is-wide {
+  grid-column: span 2;
+}
+
+.ad-stat dt {
+  color: var(--text-subtlest);
+  font-size: 0.75rem;
+}
+
+.ad-stat dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.4;
+}
+
+.ad-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-300);
+  align-items: start;
+}
+
+.ad-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  min-width: 0;
+}
+
+.ad-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+}
+
+.ad-options .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ad-options .select-trigger {
+  width: 100%;
+}
+
+.ad-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-200);
+  padding: var(--space-150);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.ad-port .text-input {
+  max-width: 9rem;
+}
+
+.ad-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+}
+
+.ad-steps p {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+}
+
+.ad-steps b {
+  font-weight: var(--font-weight-semibold);
+}
+
+.ad-steps span {
+  color: var(--text-subtle);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.ad-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ad-notes li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-100);
+  color: var(--text-subtle);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.ad-notes li > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-subtlest);
+}
+
+.ad-notes .link-btn {
+  display: inline;
+}
+
+.app-detail .guides {
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+}
+
+@media (max-width: 1180px) {
+  .apps-layout {
+    grid-template-columns: 14.5rem minmax(0, 1fr);
+  }
+
+  .ad-cols {
+    grid-template-columns: 1fr;
+    gap: var(--space-250);
+  }
+
+}
+
+.apps-side-foot {
+  margin: auto 0 0;
+  padding: var(--space-150) var(--space-100) var(--space-050);
+  color: var(--text-subtlest);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}

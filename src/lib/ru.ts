@@ -686,4 +686,13 @@ export const ru: Record<string, string> = {
   "Menu of the selected addresses": "Меню выбранных адресов",
   "Amber": "Янтарный",
   "Graphite": "Графитовый",
+  "How it works": "Как это работает",
+  "Options": "Параметры",
+  "Good to know": "Полезно знать",
+  "Address Book › Mosaiq Studio": "Адресная книга › Mosaiq Studio",
+  "To see changes in Thunderbird without restarting it, add the live address book as well.": "Чтобы видеть изменения в Thunderbird без перезапуска, добавьте также живую адресную книгу.",
+  "Set up the live address book": "Настроить живую адресную книгу",
+  "Export your lists as a file, then import it in the other app. Each guide says where.": "Экспортируйте списки в файл, а затем импортируйте его в другой программе. В каждой подсказке сказано, где.",
+  "Connection details": "Данные для подключения",
+  "Set it up in your mail app": "Настройка в почтовой программе",
 };

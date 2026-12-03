@@ -686,4 +686,13 @@ export const cs: Record<string, string> = {
   "Menu of the selected addresses": "Nabídka vybraných adres",
   "Amber": "Jantarová",
   "Graphite": "Grafitová",
+  "How it works": "Jak to funguje",
+  "Options": "Možnosti",
+  "Good to know": "Dobré vědět",
+  "Address Book › Mosaiq Studio": "Adresář › Mosaiq Studio",
+  "To see changes in Thunderbird without restarting it, add the live address book as well.": "Chcete-li vidět změny v Thunderbirdu bez restartu, přidejte i živý adresář.",
+  "Set up the live address book": "Nastavit živý adresář",
+  "Export your lists as a file, then import it in the other app. Each guide says where.": "Exportujte seznamy do souboru a ten pak importujte v jiné aplikaci. Každý návod říká kam.",
+  "Connection details": "Údaje pro připojení",
+  "Set it up in your mail app": "Nastavení v poštovní aplikaci",
 };

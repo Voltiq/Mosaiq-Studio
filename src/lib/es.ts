@@ -735,4 +735,13 @@ export const es: Record<string, string> = {
   "Menu of the selected addresses": "Menú de las direcciones seleccionadas",
   "Amber": "Ámbar",
   "Graphite": "Grafito",
+  "How it works": "Cómo funciona",
+  "Options": "Opciones",
+  "Good to know": "Conviene saber",
+  "Address Book › Mosaiq Studio": "Libreta de direcciones › Mosaiq Studio",
+  "To see changes in Thunderbird without restarting it, add the live address book as well.": "Para ver los cambios en Thunderbird sin reiniciarlo, añade también la libreta de direcciones en directo.",
+  "Set up the live address book": "Configurar la libreta en directo",
+  "Export your lists as a file, then import it in the other app. Each guide says where.": "Exporta tus listas como archivo y luego impórtalo en la otra app. Cada guía indica dónde.",
+  "Connection details": "Datos de conexión",
+  "Set it up in your mail app": "Configúrala en tu app de correo",
 };
