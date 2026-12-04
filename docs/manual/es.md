@@ -78,8 +78,8 @@ Tus listas se guardan con cada cambio. La versión anterior y una copia diaria d
 
 Activa **Outlook** en **Apps de correo**. Cada lista se convierte en un grupo de contactos y cada persona en un contacto, en una carpeta de contactos llamada *Mosaiq Studio*. Pocos segundos después de cada cambio, Outlook se actualiza. Escribe el nombre de una lista en **Para** y Outlook pone a todos.
 
-- **Cuenta** elige el buzón o el archivo de datos donde van las listas. El nuevo Outlook sugiere una lista solo cuando escribe desde la cuenta en la que está: con **Todas las cuentas**, las listas van a cada cuenta configurada y están ahí escriba desde la que escriba.
-- **Dónde poner las listas** elige entre su propia carpeta, grupos en Contactos con las personas en *Mosaiq Studio*, o todo en Contactos. Para el nuevo Outlook, Outlook en la web y Teams, elija una de las dos últimas: solo usan las listas de contactos de la carpeta Contactos principal.
+- **Cuenta** elige el buzón o el archivo de datos donde van las listas. El nuevo Outlook sugiere una lista solo cuando escribes desde la cuenta en la que está: con **Todas las cuentas**, las listas van a cada cuenta configurada y están ahí escribas desde la que escribas.
+- **Dónde poner las listas** elige entre su propia carpeta, grupos en Contactos con las personas en *Mosaiq Studio*, o todo en Contactos. Para el nuevo Outlook, Outlook en la web y Teams, elige una de las dos últimas: solo usan las listas de contactos de la carpeta Contactos principal.
 - **Categorías con los colores de las listas** da a cada grupo y a sus personas una categoría con el nombre de la lista.
 
 Esto funciona con el Outlook clásico. Con un buzón de Exchange o Microsoft 365, el nuevo Outlook y Outlook en la web muestran los mismos grupos. Puede que Outlook pregunte una vez si Mosaiq Studio puede acceder: elige *Permitir*.

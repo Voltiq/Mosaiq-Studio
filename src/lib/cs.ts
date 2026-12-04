@@ -710,4 +710,6 @@ export const cs: Record<string, string> = {
   "The new Outlook doesn't suggest lists from a shared mailbox. Choose one of your own accounts, or All accounts.": "Nový Outlook nenabízí seznamy ze sdílené poštovní schránky. Zvolte jeden ze svých účtů, případně Všechny účty.",
   "In their own folder “Mosaiq Studio” (classic Outlook only)": "Do vlastní složky „Mosaiq Studio“ (jen klasický Outlook)",
   "The new Outlook, Outlook on the web and Teams only use contact lists in your main Contacts folder: there, lists in their own folder open empty.": "Nový Outlook, Outlook na webu a Teams používají jen seznamy kontaktů z hlavní složky Kontakty: seznamy ve vlastní složce se tam otevřou prázdné.",
+  "The contact groups are deleted permanently, and the contacts folder “Mosaiq Studio” with the people goes to Outlook's Deleted Items. Your own contacts are not touched, and your lists stay here.": "Skupiny kontaktů se trvale odstraní a složka kontaktů „Mosaiq Studio“ s lidmi půjde do Odstraněné pošty v Outlooku. Vašich vlastních kontaktů se to nedotkne a seznamy zůstanou zde.",
+  "The contact groups and contacts Mosaiq Studio made are deleted permanently. Your own contacts are not touched, and your lists stay here.": "Skupiny kontaktů a kontakty vytvořené aplikací Mosaiq Studio se trvale odstraní. Vašich vlastních kontaktů se to nedotkne a seznamy zůstanou zde.",
 };

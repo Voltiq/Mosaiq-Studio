@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.5 — 2026-12-04
+
+### Fixed
+- The **Remove from Outlook** dialog says what really happens: contact groups in your Contacts folder are
+  deleted permanently, and only the “Mosaiq Studio” folder goes to Deleted Items.
+- Spanish and Dutch: some newer texts used the formal form of address.
+
 ## 1.5.4 — 2026-12-04
 
 ### Fixed

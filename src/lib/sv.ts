@@ -710,4 +710,6 @@ export const sv: Record<string, string> = {
   "The new Outlook doesn't suggest lists from a shared mailbox. Choose one of your own accounts, or All accounts.": "Nya Outlook föreslår inte listor från en delad postlåda. Välj ett av dina egna konton, eller Alla konton.",
   "In their own folder “Mosaiq Studio” (classic Outlook only)": "I en egen mapp ”Mosaiq Studio” (endast klassiska Outlook)",
   "The new Outlook, Outlook on the web and Teams only use contact lists in your main Contacts folder: there, lists in their own folder open empty.": "Nya Outlook, Outlook på webben och Teams använder bara kontaktlistor i din huvudmapp Kontakter: listor i en egen mapp öppnas tomma där.",
+  "The contact groups are deleted permanently, and the contacts folder “Mosaiq Studio” with the people goes to Outlook's Deleted Items. Your own contacts are not touched, and your lists stay here.": "Kontaktgrupperna tas bort permanent, och kontaktmappen ”Mosaiq Studio” med personerna flyttas till Borttagna objekt i Outlook. Dina egna kontakter rörs inte, och dina listor finns kvar här.",
+  "The contact groups and contacts Mosaiq Studio made are deleted permanently. Your own contacts are not touched, and your lists stay here.": "Kontaktgrupperna och kontakterna som Mosaiq Studio har skapat tas bort permanent. Dina egna kontakter rörs inte, och dina listor finns kvar här.",
 };

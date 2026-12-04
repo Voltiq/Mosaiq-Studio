@@ -314,7 +314,11 @@ function OutlookPanel({ showDialog, onImportFrom, onOthers }: { showDialog: (d: 
           }
         }}
       >
-        {t("The contacts folder “Mosaiq Studio” goes to Outlook's Deleted Items, with the contact groups in it. Your own contacts are not touched, and your lists stay here.")}
+        {prefs.outlookLayout === "own"
+          ? t("The contacts folder “Mosaiq Studio” goes to Outlook's Deleted Items, with the contact groups in it. Your own contacts are not touched, and your lists stay here.")
+          : prefs.outlookLayout === "groups-main"
+            ? t("The contact groups are deleted permanently, and the contacts folder “Mosaiq Studio” with the people goes to Outlook's Deleted Items. Your own contacts are not touched, and your lists stay here.")
+            : t("The contact groups and contacts Mosaiq Studio made are deleted permanently. Your own contacts are not touched, and your lists stay here.")}
       </ConfirmDialog>,
     );
   }
