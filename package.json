@@ -1,7 +1,7 @@
 {
   "name": "mosaiq-studio",
   "private": true,
-  "version": "1.5.5",
+  "version": "1.5.6",
   "description": "Mail distribution lists, made easy: import from Excel, and use them in Outlook, Thunderbird and every other mail app.",
   "license": "MIT",
   "repository": "github:Voltiq/Mosaiq-Studio",

@@ -1378,7 +1378,7 @@
   color: var(--text-subtlest);
 }
 
-.block-hint {
+.contacts-panel .block-hint {
   margin: 0 var(--space-250) var(--space-150);
 }
 

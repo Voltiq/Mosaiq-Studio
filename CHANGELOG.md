@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.6 — 2026-12-04
+
+### Fixed
+- All contacts › **Unsubscribed**: the text under the input field stuck to the left edge.
+
 ## 1.5.5 — 2026-12-04
 
 ### Fixed

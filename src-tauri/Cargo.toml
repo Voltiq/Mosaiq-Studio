@@ -1,6 +1,6 @@
 [package]
 name = "mosaiq-studio"
-version = "1.5.5"
+version = "1.5.6"
 description = "Mosaiq Studio: mail distribution lists for Outlook, Thunderbird and every other mail app"
 license = "MIT"
 repository = "https://github.com/Voltiq/Mosaiq-Studio"
