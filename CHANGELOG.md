@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.4 — 2026-12-04
+
+### Fixed
+- Syncing could crash Outlook (“The RPC server is unavailable”). 1.5.3 deleted old “Mosaiq Studio” folders
+  from Deleted Items on every sync, and Outlook crashed on it. That cleanup is gone: Mosaiq Studio leaves
+  those folders alone. If lists are still suggested twice, delete the old “Mosaiq Studio” folders in
+  Outlook's Deleted Items yourself.
+- **Remove from Outlook** moves the “Mosaiq Studio” folder to Deleted Items again, as its dialog says. In
+  1.5.3 its contents were deleted permanently.
+
 ## 1.5.3 — 2026-12-03
 
 Contact lists that open with their members in the new Outlook, Outlook on the web and Teams.
